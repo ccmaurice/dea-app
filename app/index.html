@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DEA App — IB Design ePortfolio Assessment by CcMaurice</title>
-  <link rel="stylesheet" href="styles.css?v=4" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body class="simple-mode">
   <!-- Local Teacher Login Overlay (appears when backend auth is enabled & not signed in) -->
@@ -120,21 +120,33 @@
     <main class="main-area">
       <!-- 0. One-Click Upload Full ePortfolio & Assessment Report View -->
       <section class="view-panel active" id="view-report">
-        <div class="section-head">
-          <div>
-            <h2>Upload ePortfolio → Full Assessment Report</h2>
-            <p class="muted">
-              Upload a complete student <strong>PDF, DOCX, or TXT</strong> ePortfolio. Automatically checks the <strong>IB 40-page limit</strong>, splits Criteria A–D, suggests levels (<strong>/8 each · /32 total</strong>), and writes editable teacher comments.
-            </p>
-          </div>
+        <div class="hero-header">
+          <span class="hero-eyebrow">IB MYP Design · Years 1–5 · Criteria A–D</span>
+          <h2>Assess a Student ePortfolio in Seconds</h2>
+          <p>Drop a complete PDF, DOCX, or TXT file to check the 40-page IB limit, score every strand, and generate ready-to-paste ManageBac &amp; report comments.</p>
         </div>
 
-        <div class="panel-card">
-          <div class="project-grid">
-            <label class="field span-2">
-              <span>Full ePortfolio File (PDF, DOCX, or TXT — up to 15 MB)</span>
-              <input type="file" id="repFile" accept=".pdf,.docx,.txt,.md" class="file-input-box" />
-            </label>
+        <div class="steps-strip">
+          <div class="step-chip"><span class="step-num">1</span><span>Drop ePortfolio file</span></div>
+          <div class="step-chip"><span class="step-num">2</span><span>Review A–D table &amp; levels</span></div>
+          <div class="step-chip"><span class="step-num">3</span><span>Copy or export report</span></div>
+        </div>
+
+        <div class="upload-card">
+          <div class="dropzone" id="repDropzone">
+            <input type="file" id="repFile" accept=".pdf,.docx,.txt,.md" aria-label="Upload ePortfolio file" />
+            <div class="drop-icon">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            </div>
+            <div class="drop-title">Drop PDF, DOCX, or TXT ePortfolio here</div>
+            <div class="drop-sub">or click to browse · private processing · up to 15 MB</div>
+            <div class="file-chip hidden" id="repFileChip">
+              <span id="repFileName">file.pdf</span>
+              <button type="button" class="file-chip-clear" id="repFileClear" title="Remove file">×</button>
+            </div>
+          </div>
+
+          <div class="controls-row-3">
             <label class="field">
               <span>MYP Year Level</span>
               <select id="repYear">
@@ -142,20 +154,20 @@
                 <option value="2">MYP Year 2 (Grade 7)</option>
                 <option value="3">MYP Year 3 (Grade 8)</option>
                 <option value="4">MYP Year 4 (Grade 9)</option>
-                <option value="5" selected>MYP Year 5 (Grade 10 / ePortfolio)</option>
+                <option value="5" selected>MYP Year 5 (ePortfolio)</option>
               </select>
             </label>
             <label class="field">
               <span>Assessment Engine</span>
               <select id="repMode">
-                <option value="auto" selected>Auto (AI + Rubric fallback)</option>
-                <option value="webllm">Browser AI — WebLLM (Vercel / $0)</option>
-                <option value="ollama">Local Ollama (PC Backend)</option>
+                <option value="auto" selected>Auto (AI + Strict Rubric)</option>
+                <option value="webllm">Browser AI (WebLLM · $0)</option>
+                <option value="ollama">Local Ollama (PC)</option>
                 <option value="offline">Strict IB Rubric (instant)</option>
               </select>
             </label>
             <label class="field">
-              <span>Comment Format</span>
+              <span>Default Comment Format</span>
               <select id="repStyle">
                 <option value="table" selected>Task-Specific Table + ManageBac</option>
                 <option value="managebac">ManageBac (1-sentence)</option>
@@ -165,25 +177,31 @@
                 <option value="moderation">Moderation (formal panel)</option>
               </select>
             </label>
+          </div>
+
+          <div class="controls-row-2">
             <label class="field">
-              <span>Student First Name (optional)</span>
-              <input type="text" id="repStudentName" placeholder="e.g., Sam (stays private in browser)" />
+              <span>Student First Name (optional — private)</span>
+              <input type="text" id="repStudentName" placeholder="e.g., Sam (personalizes ManageBac &amp; report comments)" />
             </label>
             <label class="field">
-              <span>Pronouns (for report comments)</span>
+              <span>Pronouns</span>
               <select id="repPronoun">
                 <option value="they" selected>They / Them</option>
                 <option value="she">She / Her</option>
                 <option value="he">He / Him</option>
               </select>
             </label>
-            <div class="field" style="justify-content:flex-end;">
-              <button class="btn btn-primary" id="btnRunFullReport">Upload &amp; Generate Report</button>
-            </div>
           </div>
-          <p class="status-text" id="repStatus" style="margin-top:10px;">
-            Tip: For best AI accuracy on 8–16 GB RAM, run your local Ollama model (`deepseek-r1:8b`, `qwen3:4b`, or fine-tuned `ib-design-coach`).
-          </p>
+
+          <div class="cta-bar">
+            <button class="btn-cta" id="btnRunFullReport">Generate Assessment Report</button>
+            <span class="status-text" id="repStatus">Ready — files stay private and never go to paid AI APIs.</span>
+          </div>
+
+          <div class="status-bar-wrap hidden" id="repProgressWrap">
+            <div class="indeterminate-bar"></div>
+          </div>
         </div>
 
         <div id="repOutputArea" class="report-output hidden"></div>
@@ -694,11 +712,15 @@
     </aside>
   </div>
 
+  <footer class="app-footer no-print">
+    DEA App by CcMaurice · Independent IB MYP Design ePortfolio Assessment · Zero Paid AI APIs
+  </footer>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=7"></script>
-  <script src="comments.js?v=7"></script>
-  <script src="browser_engine.js?v=7"></script>
-  <script src="app.js?v=7"></script>
+  <script src="data.js?v=8"></script>
+  <script src="comments.js?v=8"></script>
+  <script src="browser_engine.js?v=8"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

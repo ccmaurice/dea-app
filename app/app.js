@@ -319,14 +319,19 @@
 
     const scorecard = `
       <div class="scorecard-grid">
-        ${["A", "B", "C", "D"].map((cid) => `
-          <div class="score-tile">
+        ${["A", "B", "C", "D"].map((cid) => {
+          const lv = Number(levelOf(cid) || 0);
+          return `
+          <div class="score-tile" data-crit="${cid}">
             <div class="s-label">Criterion ${cid}</div>
-            <div class="s-val">${levelOf(cid)} / 8</div>
-          </div>`).join("")}
+            <div class="s-val">${lv}<span style="font-size:14px;font-weight:600;color:var(--muted);">/8</span></div>
+            <div class="score-mini-bar"><div style="width:${Math.round((lv / 8) * 100)}%"></div></div>
+          </div>`;
+        }).join("")}
         <div class="score-tile total">
-          <div class="s-label">Total · IB ${ibGrade}/7</div>
-          <div class="s-val">${totalNow} / ${rep.max_total}</div>
+          <div class="s-label">Total Score</div>
+          <div class="s-val">${totalNow}<span style="font-size:14px;font-weight:600;opacity:0.8;">/${rep.max_total}</span></div>
+          <span class="s-grade">IB Grade ${ibGrade}/7</span>
         </div>
       </div>`;
 
@@ -351,18 +356,19 @@
         : (c.comment || "");
       const mbLine = c.managebac_line || (cm ? cm.formatCriterionByStyle("managebac", c, studentName, pronounKey) : displayedComment);
 
+      const lvlClass = (n) => n <= 2 ? "lvl-low" : n <= 4 ? "lvl-mid" : n <= 6 ? "lvl-good" : "lvl-top";
       const strandTable = (activeFmt === "table" && Array.isArray(c.strand_rows) && c.strand_rows.length)
-        ? `<table class="strand-table">
-            <thead><tr><th>Strand</th><th style="width:66px;">Level</th><th>What ${pronounWho} Did Well</th><th>What Held It Back</th></tr></thead>
+        ? `<div class="table-wrap"><table class="strand-table">
+            <thead><tr><th style="width:74px;">Strand</th><th style="width:68px;">Level</th><th>What ${pronounWho} Did Well</th><th>What Held It Back</th></tr></thead>
             <tbody>
-              ${c.strand_rows.map((r) => `<tr><td><strong>${escapeHtml(r.strand)}</strong></td><td>${r.level}</td><td>${escapeHtml(r.well)}</td><td>${escapeHtml(r.held_back)}</td></tr>`).join("")}
-              <tr class="overall-row"><td>Overall</td><td>${curLvl}</td><td>${escapeHtml((c.strengths || []).join("; ") || "—")}</td><td>${escapeHtml((c.quality_issues || []).length ? c.quality_issues.join("; ") : ((c.missing_evidence || []).slice(0, 2).join("; ") || "—"))}</td></tr>
+              ${c.strand_rows.map((r) => `<tr><td><strong>${escapeHtml(r.strand)}</strong></td><td><span class="lvl-badge ${lvlClass(r.level)}">${r.level}</span></td><td>${escapeHtml(r.well)}</td><td>${escapeHtml(r.held_back)}</td></tr>`).join("")}
+              <tr class="overall-row"><td>Overall</td><td><span class="lvl-badge ${lvlClass(curLvl)}">${curLvl}</span></td><td>${escapeHtml((c.strengths || []).join("; ") || "—")}</td><td>${escapeHtml((c.quality_issues || []).length ? c.quality_issues.join("; ") : ((c.missing_evidence || []).slice(0, 2).join("; ") || "—"))}</td></tr>
             </tbody>
-          </table>`
+          </table></div>`
         : "";
 
       return `
-        <div class="crit-report-card">
+        <div class="crit-report-card" data-crit="${cid}">
           <div class="crit-report-head">
             <div>
               <h3>Criterion ${cid}: ${escapeHtml(c.name)}</h3>
@@ -418,17 +424,23 @@
       b.addEventListener("click", () => renderFullReport(rep, b.dataset.fmt));
     });
 
-    // Wire 1-click Copy buttons
+    // Wire 1-click Copy buttons with visual "Copied ✓" state
+    const flashCopied = (btn) => {
+      const orig = btn.textContent;
+      btn.textContent = "Copied ✓";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1400);
+    };
     area.querySelectorAll("[data-copy-text]").forEach((b) => {
       b.addEventListener("click", async () => {
-        try { await navigator.clipboard.writeText(b.dataset.copyText); showToast("Copied to clipboard!"); }
+        try { await navigator.clipboard.writeText(b.dataset.copyText); flashCopied(b); showToast("Copied to clipboard!"); }
         catch { showToast("Copy blocked — select and press Ctrl+C."); }
       });
     });
     area.querySelectorAll("[data-copy-crit]").forEach((b) => {
       b.addEventListener("click", async () => {
         const box = area.querySelector(`.rep-comment-box[data-crit="${b.dataset.copyCrit}"]`);
-        try { await navigator.clipboard.writeText(box?.value || ""); showToast(`Copied Criterion ${b.dataset.copyCrit} comment!`); }
+        try { await navigator.clipboard.writeText(box?.value || ""); flashCopied(b); showToast(`Copied Criterion ${b.dataset.copyCrit}!`); }
         catch { showToast("Copy blocked — select and press Ctrl+C."); }
       });
     });
@@ -878,13 +890,55 @@
       if (state.backendOnline) document.getElementById("loginOverlay").classList.remove("hidden");
     });
 
-    document.getElementById("repFile").addEventListener("change", (e) => {
-      const f = e.target.files?.[0];
+    const repDropzone = document.getElementById("repDropzone");
+    const repFileInput = document.getElementById("repFile");
+    const repFileChip = document.getElementById("repFileChip");
+    const repFileName = document.getElementById("repFileName");
+    const repFileClear = document.getElementById("repFileClear");
+    const updateFileChip = (f) => {
       const status = document.getElementById("repStatus");
       if (f) {
-        status.textContent = `Selected: ${f.name} (${(f.size / 1024).toFixed(0)} KB). Click "Upload & Generate Report" to run assessment.`;
+        const sz = f.size > 1024 * 1024 ? `${(f.size / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(f.size / 1024))} KB`;
+        repFileName.textContent = `${f.name} · ${sz}`;
+        repFileChip.classList.remove("hidden");
+        status.textContent = `Ready to assess '${f.name}'. Click "Generate Assessment Report".`;
+      } else {
+        repFileChip.classList.add("hidden");
+        status.textContent = "Ready — files stay private and never go to paid AI APIs.";
       }
-    });
+    };
+    repFileInput.addEventListener("change", (e) => updateFileChip(e.target.files?.[0] || null));
+    if (repFileClear) {
+      repFileClear.addEventListener("click", (e) => {
+        e.preventDefault(); e.stopPropagation();
+        repFileInput.value = ""; updateFileChip(null);
+      });
+    }
+    if (repDropzone) {
+      ["dragenter", "dragover"].forEach((ev) => repDropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); repDropzone.classList.add("drag-over");
+      }));
+      ["dragleave", "drop"].forEach((ev) => repDropzone.addEventListener(ev, (e) => {
+        e.preventDefault(); repDropzone.classList.remove("drag-over");
+      }));
+      repDropzone.addEventListener("drop", (e) => {
+        const f = e.dataTransfer?.files?.[0];
+        if (f) {
+          const dt = new DataTransfer(); dt.items.add(f);
+          repFileInput.files = dt.files; updateFileChip(f);
+        }
+      });
+    }
+
+    // Live-update Student Name / Pronouns on an already-rendered report!
+    const refreshLiveReportMeta = () => {
+      if (!state.currentReport) return;
+      state.currentReport.student_name = (document.getElementById("repStudentName")?.value || "").trim();
+      state.currentReport.pronoun = document.getElementById("repPronoun")?.value || "they";
+      renderFullReport(state.currentReport, state.currentReport.comment_style);
+    };
+    document.getElementById("repStudentName")?.addEventListener("input", refreshLiveReportMeta);
+    document.getElementById("repPronoun")?.addEventListener("change", refreshLiveReportMeta);
 
     const btnWebLLM = document.getElementById("btnEnableWebLLM");
     if (btnWebLLM) {
@@ -924,8 +978,10 @@
       const commentStyle = document.getElementById("repStyle").value;
       const studentName = (document.getElementById("repStudentName")?.value || "").trim();
       const pronounKey = document.getElementById("repPronoun")?.value || "they";
+      const progWrap = document.getElementById("repProgressWrap");
       btn.disabled = true;
-      btn.textContent = "Assessing Criteria A–D…";
+      btn.textContent = "Assessing A–D…";
+      progWrap?.classList.remove("hidden");
 
       try {
         let rep;
@@ -971,7 +1027,8 @@
         showToast(`Upload error: ${err.message}`);
       } finally {
         btn.disabled = false;
-        btn.textContent = "Upload & Generate Report";
+        btn.textContent = "Generate Assessment Report";
+        progWrap?.classList.add("hidden");
       }
     });
 
