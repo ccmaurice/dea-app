@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none" role="img" aria-label="DEA App logo">
+  <defs>
+    <linearGradient id="dea-bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c7563"/>
+      <stop offset="100%" stop-color="#0d3b31"/>
+    </linearGradient>
+    <linearGradient id="dea-accent" x1="56" y1="36" x2="102" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="100%" stop-color="#5eead4"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded squircle base -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dea-bg)"/>
+  <!-- Subtle inner border sheen -->
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <!-- Stylized geometric "D" / open ePortfolio cover -->
+  <path d="M32 30h26c20 0 34 13.8 34 34s-14 34-34 34H32V30z" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Inner vertical spine accent -->
+  <rect x="41" y="40" width="7" height="48" rx="3.5" fill="#ffffff" fill-opacity="0.28"/>
+  <!-- Crisp mint assessment checkmark inside the D -->
+  <path d="M51 64.5l10.5 10.5L83 51.5" stroke="url(#dea-accent)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Top-right Criterion diamond spark -->
+  <path d="M98 20l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z" fill="#fde68a"/>
+</svg>

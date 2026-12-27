@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 128" fill="none" role="img" aria-label="DEA App by CcMaurice">
+  <defs>
+    <linearGradient id="dea-bg2" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1c7563"/>
+      <stop offset="100%" stop-color="#0d3b31"/>
+    </linearGradient>
+    <linearGradient id="dea-acc2" x1="56" y1="36" x2="102" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="100%" stop-color="#5eead4"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#dea-bg2)"/>
+  <rect x="6" y="6" width="116" height="116" rx="26" stroke="#ffffff" stroke-opacity="0.14" stroke-width="2"/>
+  <path d="M32 30h26c20 0 34 13.8 34 34s-14 34-34 34H32V30z" stroke="#ffffff" stroke-width="10" stroke-linejoin="round"/>
+  <rect x="41" y="40" width="7" height="48" rx="3.5" fill="#ffffff" fill-opacity="0.28"/>
+  <path d="M51 64.5l10.5 10.5L83 51.5" stroke="url(#dea-acc2)" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M98 20l3 7 7 3-7 3-3 7-3-7-7-3 7-3 3-7z" fill="#fde68a"/>
+  <text x="148" y="64" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="44" font-weight="800" fill="#16201c" letter-spacing="-1">DEA App</text>
+  <text x="150" y="94" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="20" font-weight="600" fill="#134e41">Design ePortfolio Assessment</text>
+  <text x="345" y="64" font-family="Inter, Segoe UI, system-ui, sans-serif" font-size="18" font-weight="500" fill="#61706a">by CcMaurice</text>
+</svg>

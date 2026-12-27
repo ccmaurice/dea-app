@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/assets/logo-full.svg" alt="DEA App by CcMaurice" width="420" />
+</p>
+
 # DEA App — Design ePortfolio Assessment App by CcMaurice
 
 A **100% local-first, zero-paid-API** IB MYP Design (Years 1–5, Criteria A–D) platform built around:

@@ -484,8 +484,15 @@ h1{color:#1d5b4c;border-bottom:2px solid #1d5b4c;padding-bottom:8px}
 table{width:100%;border-collapse:collapse;margin:16px 0}th,td{border:1px solid #d9d6cc;padding:8px 10px;text-align:left}th{background:#f5f4ef}
 .crit{margin-top:22px;padding:14px 16px;border:1px solid #e1dfd6;border-radius:8px}.comment{white-space:pre-wrap;background:#f5f9f7;padding:10px;border-left:3px solid #1d5b4c;border-radius:4px}
 @media print{button{display:none}}</style></head><body>
-<button onclick="window.print()" style="float:right;padding:8px 14px;background:#1d5b4c;color:#fff;border:none;border-radius:6px;cursor:pointer">Print / Save as PDF</button>
-<h1>IB MYP Design — ePortfolio Assessment Report</h1>
+<button onclick="window.print()" style="float:right;padding:8px 14px;background:#134e41;color:#fff;border:none;border-radius:6px;cursor:pointer">Print / Save as PDF</button>
+<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="42" height="42" fill="none"><rect x="4" y="4" width="120" height="120" rx="28" fill="#134e41"/><path d="M30 28h28c22 0 37 15 37 36s-15 36-37 36H30V28z" stroke="#ffffff" stroke-width="11" stroke-linejoin="round"/><path d="M51 65l11 11L84 51" stroke="#7af0c6" stroke-width="10.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div>
+    <h1 style="margin:0;border:none;padding:0;font-size:22px;">DEA App — IB MYP Design Assessment Report</h1>
+    <div style="font-size:12px;color:#61706a;">Design ePortfolio Assessment App by CcMaurice</div>
+  </div>
+</div>
+<hr style="border:none;border-top:2px solid #134e41;margin:8px 0 16px;" />
 <p><strong>File:</strong> ${esc(rep.filename)} · <strong>MYP Year:</strong> ${rep.myp_year} · <strong>Total:</strong> ${rep.total_level}/${rep.max_total} · <strong>Status:</strong> ${rep.teacher_approved ? "Teacher Approved" : "Provisional"}</p>
 ${rep.page_count !== null ? `<p><strong>Page Check:</strong> ${rep.page_count} pages (${rep.page_limit_ok ? "Within IB 40-page limit" : "EXCEEDS 40-page limit!"})</p>` : ""}
 <p><strong>Executive Summary:</strong> ${esc(rep.executive_summary)}</p>
