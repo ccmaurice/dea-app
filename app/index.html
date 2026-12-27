@@ -155,11 +155,26 @@
               </select>
             </label>
             <label class="field">
-              <span>Teacher Comment Style</span>
+              <span>Comment Format</span>
               <select id="repStyle">
-                <option value="detailed" selected>Detailed (4-line structured)</option>
-                <option value="short">Short (2–3 sentences)</option>
+                <option value="table" selected>Task-Specific Table + ManageBac</option>
+                <option value="managebac">ManageBac (1-sentence)</option>
+                <option value="report17">General IB Report (1–7)</option>
+                <option value="short">Short Comment (2–3 sentences)</option>
+                <option value="detailed">Detailed (4-line structured)</option>
                 <option value="moderation">Moderation (formal panel)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Student First Name (optional)</span>
+              <input type="text" id="repStudentName" placeholder="e.g., Sam (stays private in browser)" />
+            </label>
+            <label class="field">
+              <span>Pronouns (for report comments)</span>
+              <select id="repPronoun">
+                <option value="they" selected>They / Them</option>
+                <option value="she">She / Her</option>
+                <option value="he">He / Him</option>
               </select>
             </label>
             <div class="field" style="justify-content:flex-end;">
@@ -681,8 +696,9 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=6"></script>
-  <script src="browser_engine.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="data.js?v=7"></script>
+  <script src="comments.js?v=7"></script>
+  <script src="browser_engine.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

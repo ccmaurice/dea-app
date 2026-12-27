@@ -270,10 +270,17 @@
     if (viewName === "admin") renderAdminView();
   }
 
-  function renderFullReport(rep) {
+  function renderFullReport(rep, overrideFmt = null) {
     state.currentReport = rep;
+    const cm = window.IB_COMMENTS;
     const area = document.getElementById("repOutputArea");
     area.classList.remove("hidden");
+
+    const activeFmt = overrideFmt || rep.comment_style || document.getElementById("repStyle")?.value || "table";
+    rep.comment_style = activeFmt;
+    const studentName = (rep.student_name ?? document.getElementById("repStudentName")?.value ?? "").trim();
+    const pronounKey = rep.pronoun || document.getElementById("repPronoun")?.value || "they";
+    const pronounWho = pronounKey === "she" ? "She" : pronounKey === "he" ? "He" : "They";
 
     const pageBanner = rep.page_count === null || rep.page_count === undefined
       ? ""
@@ -289,6 +296,26 @@
       const c = rep.criteria[cid];
       return c.override_level !== null && c.override_level !== undefined ? c.override_level : c.suggested_level;
     };
+    const totalNow = ["A", "B", "C", "D"].reduce((sum, cid) => sum + Number(levelOf(cid) || 0), 0);
+    const ibGrade = cm ? cm.totalToIBGrade(totalNow) : (rep.ib_grade || Math.max(1, Math.min(7, Math.ceil(totalNow / 4.6))));
+    const gradeLabel = cm ? cm.GRADE_LABELS[ibGrade] : "";
+    const generalFull = cm ? cm.buildGeneralReportComment(ibGrade, studentName, pronounKey, false) : (rep.general_report || "");
+    const generalShort = cm ? cm.buildGeneralReportComment(ibGrade, studentName, pronounKey, true) : (rep.general_report_short || "");
+
+    const formats = [
+      ["table", "Table + ManageBac"],
+      ["managebac", "ManageBac (1-Line)"],
+      ["report17", `IB Report (${ibGrade}/7)`],
+      ["short", "Short (2–3 Sentences)"],
+      ["detailed", "Detailed (4-Line)"],
+      ["moderation", "Moderation"],
+    ];
+
+    const formatBar = `
+      <div class="format-bar">
+        <span class="muted" style="font-size:11.5px;font-weight:700;">Comment format:</span>
+        ${formats.map(([key, label]) => `<button type="button" class="fmt-pill${activeFmt === key ? " active" : ""}" data-fmt="${key}">${label}</button>`).join("")}
+      </div>`;
 
     const scorecard = `
       <div class="scorecard-grid">
@@ -298,37 +325,70 @@
             <div class="s-val">${levelOf(cid)} / 8</div>
           </div>`).join("")}
         <div class="score-tile total">
-          <div class="s-label">Total Score</div>
-          <div class="s-val">${rep.total_level} / ${rep.max_total}</div>
+          <div class="s-label">Total · IB ${ibGrade}/7</div>
+          <div class="s-val">${totalNow} / ${rep.max_total}</div>
         </div>
       </div>`;
+
+    const report17Card = activeFmt === "report17" || activeFmt === "table" ? `
+      <div class="report17-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <h3 style="margin:0;">General Design Report Comment — IB Level ${ibGrade} (${escapeHtml(gradeLabel)})</h3>
+          <div class="row-actions">
+            <button type="button" class="copy-btn" data-copy-text="${escapeHtml(generalShort)}">Copy Short</button>
+            <button type="button" class="copy-btn" data-copy-text="${escapeHtml(generalFull)}">Copy Full</button>
+          </div>
+        </div>
+        <p style="margin:0 0 8px;font-size:13px;">${escapeHtml(generalFull)}</p>
+        <p class="muted" style="margin:0;font-size:12px;"><strong>Short version:</strong> ${escapeHtml(generalShort)}</p>
+      </div>` : "";
 
     const cards = ["A", "B", "C", "D"].map((cid) => {
       const c = rep.criteria[cid];
       const curLvl = levelOf(cid);
+      const displayedComment = cm
+        ? cm.formatCriterionByStyle(activeFmt, c, studentName, pronounKey)
+        : (c.comment || "");
+      const mbLine = c.managebac_line || (cm ? cm.formatCriterionByStyle("managebac", c, studentName, pronounKey) : displayedComment);
+
+      const strandTable = (activeFmt === "table" && Array.isArray(c.strand_rows) && c.strand_rows.length)
+        ? `<table class="strand-table">
+            <thead><tr><th>Strand</th><th style="width:66px;">Level</th><th>What ${pronounWho} Did Well</th><th>What Held It Back</th></tr></thead>
+            <tbody>
+              ${c.strand_rows.map((r) => `<tr><td><strong>${escapeHtml(r.strand)}</strong></td><td>${r.level}</td><td>${escapeHtml(r.well)}</td><td>${escapeHtml(r.held_back)}</td></tr>`).join("")}
+              <tr class="overall-row"><td>Overall</td><td>${curLvl}</td><td>${escapeHtml((c.strengths || []).join("; ") || "—")}</td><td>${escapeHtml((c.quality_issues || []).length ? c.quality_issues.join("; ") : ((c.missing_evidence || []).slice(0, 2).join("; ") || "—"))}</td></tr>
+            </tbody>
+          </table>`
+        : "";
+
       return `
         <div class="crit-report-card">
           <div class="crit-report-head">
             <div>
               <h3>Criterion ${cid}: ${escapeHtml(c.name)}</h3>
-              <span class="muted" style="font-size:11.5px;">${c.word_count} words extracted · Suggested band: ${escapeHtml(c.suggested_band)}</span>
+              <span class="muted" style="font-size:11.5px;">${c.word_count} words scored · Suggested band: ${escapeHtml(c.suggested_band)}</span>
             </div>
-            <label class="field" style="flex-direction:row; align-items:center; gap:6px;">
-              <span>Level</span>
-              <select class="rep-lvl-select" data-crit="${cid}">
-                ${[0,1,2,3,4,5,6,7,8].map((n) => `<option value="${n}" ${Number(curLvl) === n ? "selected" : ""}>${n}/8</option>`).join("")}
-              </select>
-            </label>
+            <div class="row-actions">
+              <button type="button" class="copy-btn" data-copy-crit="${cid}">Copy</button>
+              <label class="field" style="flex-direction:row; align-items:center; gap:6px;">
+                <span>Level</span>
+                <select class="rep-lvl-select" data-crit="${cid}">
+                  ${[0,1,2,3,4,5,6,7,8].map((n) => `<option value="${n}" ${Number(curLvl) === n ? "selected" : ""}>${n}/8</option>`).join("")}
+                </select>
+              </label>
+            </div>
           </div>
+          ${strandTable}
+          ${activeFmt === "table" ? `<div class="mb-line"><strong>One-sentence explanation for ManageBac:</strong> ${escapeHtml(mbLine)}</div>` : ""}
           <label class="field">
-            <span>Teacher Comment (editable)</span>
-            <textarea class="rep-comment-box" data-crit="${cid}" rows="4">${escapeHtml(c.comment || "")}</textarea>
+            <span>${activeFmt === "table" ? "Editable ManageBac / Teacher Comment" : "Teacher Comment (editable)"}</span>
+            <textarea class="rep-comment-box" data-crit="${cid}" rows="${activeFmt === "managebac" || activeFmt === "short" ? 2 : 4}">${escapeHtml(activeFmt === "table" ? mbLine : displayedComment)}</textarea>
           </label>
           <div class="report-lists">
             <div><strong>Strengths</strong><ul>${(c.strengths || []).map((s) => `<li>${escapeHtml(s)}</li>`).join("") || "<li>—</li>"}</ul></div>
-            <div><strong>Missing / Weaknesses</strong><ul>${[...(c.missing_evidence || []), ...(c.weaknesses || [])].map((m) => `<li>${escapeHtml(m)}</li>`).join("") || "<li>—</li>"}</ul></div>
+            <div><strong>Missing / Quality Flags</strong><ul>${[...(c.missing_evidence || []), ...(c.weaknesses || [])].map((m) => `<li>${escapeHtml(m)}</li>`).join("") || "<li>—</li>"}</ul></div>
           </div>
-          ${c.rag_sources?.length ? `<div class="muted" style="font-size:11px; margin-top:7px;"><strong>KB Citations:</strong> ${c.rag_sources.map((s) => escapeHtml(s)).join(" · ")}</div>` : ""}
+          ${c.rag_sources?.length ? `<div class="muted" style="font-size:11px; margin-top:7px;"><strong>Sources:</strong> ${c.rag_sources.map((s) => escapeHtml(s)).join(" · ")}</div>` : ""}
         </div>`;
     }).join("");
 
@@ -337,10 +397,12 @@
       ${segBanner}
       ${rep.visual_notes ? `<div class="info-banner">${escapeHtml(rep.visual_notes)}</div>` : ""}
       ${scorecard}
+      ${formatBar}
+      ${report17Card}
       <div class="panel-card">
         <label class="field">
           <span>Overall Executive Summary (${rep.teacher_approved ? "Teacher Approved" : "Provisional — Needs Review"})</span>
-          <textarea id="repExecSummary" rows="3">${escapeHtml(rep.executive_summary || "")}</textarea>
+          <textarea id="repExecSummary" rows="2">${escapeHtml(rep.executive_summary || "")}</textarea>
         </label>
         <div class="row-actions" style="margin-top:10px;">
           <button class="btn btn-primary" id="btnApproveReport">Save Overrides &amp; Approve Report</button>
@@ -350,6 +412,26 @@
       </div>
       ${cards}
     `;
+
+    // Wire instant live format switcher (no re-upload needed!)
+    area.querySelectorAll(".fmt-pill").forEach((b) => {
+      b.addEventListener("click", () => renderFullReport(rep, b.dataset.fmt));
+    });
+
+    // Wire 1-click Copy buttons
+    area.querySelectorAll("[data-copy-text]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        try { await navigator.clipboard.writeText(b.dataset.copyText); showToast("Copied to clipboard!"); }
+        catch { showToast("Copy blocked — select and press Ctrl+C."); }
+      });
+    });
+    area.querySelectorAll("[data-copy-crit]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        const box = area.querySelector(`.rep-comment-box[data-crit="${b.dataset.copyCrit}"]`);
+        try { await navigator.clipboard.writeText(box?.value || ""); showToast(`Copied Criterion ${b.dataset.copyCrit} comment!`); }
+        catch { showToast("Copy blocked — select and press Ctrl+C."); }
+      });
+    });
 
     document.getElementById("btnApproveReport").addEventListener("click", async () => {
       const criteriaPayload = {};
@@ -840,6 +922,8 @@
       const modeVal = document.getElementById("repMode").value;
       const mypYear = Number(document.getElementById("repYear").value);
       const commentStyle = document.getElementById("repStyle").value;
+      const studentName = (document.getElementById("repStudentName")?.value || "").trim();
+      const pronounKey = document.getElementById("repPronoun")?.value || "they";
       btn.disabled = true;
       btn.textContent = "Assessing Criteria A–D…";
 
@@ -851,6 +935,8 @@
           rep = await window.IB_BROWSER_ENGINE.assessFileInBrowser(file, {
             mypYear,
             commentStyle,
+            studentName,
+            pronounKey,
             useWebLLM: wantWebLLM,
             onStatus: (m) => { status.textContent = m; },
           });
@@ -867,6 +953,9 @@
           fd.append("comment_style", commentStyle);
           fd.append("model_override", state.settings.ollamaModel || "");
           rep = await apiFetch("/api/assess/full-eportfolio", { method: "POST", body: fd });
+          rep.student_name = studentName;
+          rep.pronoun = pronounKey;
+          rep.comment_style = commentStyle;
         }
 
         renderFullReport(rep);

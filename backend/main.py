@@ -104,7 +104,7 @@ class AssessRequest(BaseModel):
     student_text: str = ""
     myp_year: int = Field(default=5, ge=1, le=5)
     mode: str = Field(default="auto", pattern="^(auto|ollama|offline)$")
-    comment_style: str = Field(default="detailed", pattern="^(short|detailed|moderation)$")
+    comment_style: str = Field(default="detailed", pattern="^(short|detailed|moderation|table|managebac|report17)$")
     source_filename: str = ""
     visual_notes: str = ""
     model_override: str | None = None
@@ -215,7 +215,7 @@ async def api_assess_full_eportfolio(
                 raw=raw,
                 myp_year=max(1, min(5, int(myp_year))),
                 mode=mode if mode in ("auto", "ollama", "offline") else "auto",
-                comment_style=comment_style if comment_style in ("short", "detailed", "moderation") else "detailed",
+                comment_style=comment_style if comment_style in ("short", "detailed", "moderation", "table", "managebac", "report17") else "detailed",
                 model_override=model_override.strip() or None,
             )
         except ConnectionError as exc:

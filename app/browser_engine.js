@@ -210,36 +210,76 @@
     return chosen.length > 165 ? chosen.slice(0, 165) + "…" : chosen;
   }
 
-  function evaluateCriterionStrict(cid, name, rawSection, mypYear, commentStyle) {
+  function evaluateCriterionStrict(cid, name, rawSection, mypYear, commentStyle, studentName = "", pronounKey = "they") {
     const clean = stripBoilerplate(rawSection);
     const wc = clean ? clean.split(/\s+/).length : 0;
+    const cm = window.IB_COMMENTS;
+    const qualityIssues = cm ? cm.detectQualityIssues(cid, rawSection) : [];
+
     if (wc < 10) {
+      const emptyRows = STRAND_RULES[cid].map((sr) => ({
+        strand: sr.id.replace(".", " "),
+        level: 0,
+        well: "Not attempted or no readable text extracted",
+        held_back: "Missing evidence / image-only page",
+      }));
+      const mb = cm
+        ? cm.buildManageBacSentence({ studentName, pronounKey, cid, overallLevel: 0, strongList: [], gapList: ["no extractable student evidence was detected"] })
+        : `Level: 0/8. No extractable student evidence detected for Criterion ${cid}.`;
       return {
         criterion: cid, name, word_count: wc, suggested_level: 0, override_level: null, suggested_band: "0",
+        strand_rows: emptyRows, quality_issues: qualityIssues, managebac_line: mb,
         strengths: [], evidence_found: [],
         missing_evidence: [`No extractable student evidence detected for Criterion ${cid}.`],
         weaknesses: ["Section is missing or image-only without embedded text."],
         improvements: [`Ensure Criterion ${cid} includes text covering strands i–iv.`],
-        comment: `Level: 0/8. No extractable student evidence was detected for Criterion ${cid}. Check if this section is scanned/image-only or missing.`,
+        comment: commentStyle === "managebac" || commentStyle === "table" ? mb : `Level: 0/8. ${mb}`,
         rag_sources: ["criterion-" + cid.toLowerCase()],
       };
     }
 
     let rawTotal = 0;
-    const strong = [], weak = [], missing = [];
+    const strong = [], weak = [], missing = [], strandRows = [];
     const highThresh = mypYear >= 4 ? 4 : 3;
     const midThresh = mypYear >= 3 ? 2 : 1;
+
     for (const sr of STRAND_RULES[cid]) {
       const hits = sr.cues.filter((re) => re.test(clean)).length;
-      if (hits >= highThresh) { rawTotal += 2.0; strong.push(`${sr.id} (${sr.name})`); }
-      else if (hits >= midThresh) { rawTotal += 1.25; weak.push(`${sr.id} (${sr.name}) — partial evidence (${hits}/5 indicators)`); }
-      else if (hits === 1) { rawTotal += 0.5; missing.push(`${sr.id} (${sr.name}) — very limited evidence`); }
-      else { missing.push(`${sr.id} (${sr.name}) — not evidenced in text`); }
+      let sLvl = 0, well = "", held = "";
+      if (hits >= highThresh) {
+        rawTotal += 2.0; sLvl = hits === 5 ? 6 : 5;
+        if (cid === "B" || cid === "C") sLvl = Math.min(sLvl, 5); // pending visual check
+        strong.push(`${sr.id} (${sr.name})`);
+        well = `Clear evidence cues for ${sr.name.toLowerCase()} (${hits}/5 indicators met)`;
+        held = (cid === "B" || cid === "C") ? "Verify attached sketches/photos visually for 7–8" : (hits === 5 ? "Nothing significant in text" : "Minor depth needed for top band");
+      } else if (hits >= midThresh) {
+        rawTotal += 1.25; sLvl = 3;
+        weak.push(`${sr.id} (${sr.name}) — partial evidence (${hits}/5 indicators)`);
+        well = `Structure present for ${sr.name.toLowerCase()} (${hits}/5 indicators)`;
+        held = `Needs stronger quantified proof or clearer justification`;
+      } else if (hits === 1) {
+        rawTotal += 0.5; sLvl = 2;
+        missing.push(`${sr.id} (${sr.name}) — very limited evidence`);
+        well = `Brief attempt at ${sr.name.toLowerCase()}`;
+        held = `Brief, incomplete, or unevidenced`;
+      } else {
+        sLvl = 1;
+        missing.push(`${sr.id} (${sr.name}) — not evidenced in text`);
+        well = `Limited or no text evidence detected`;
+        held = `Missing key ${sr.id} evidence`;
+      }
+      if (qualityIssues.length && sLvl > 2 && (cid === "C" || cid === "D")) {
+        sLvl = Math.max(2, sLvl - 1);
+        held = `${held}; ${qualityIssues[0]}`;
+      }
+      strandRows.push({ strand: sr.id.replace(".", " "), level: sLvl, well, held_back: held });
     }
 
     const metrics = (clean.match(/\b\d+(?:\.\d+)?\s*(?:%|mm|cm|m|g|kg|min|minutes|sec|s|hours?|students?|users?|\/\d+|\$|€|£)/gi) || []).length;
     if (metrics === 0) rawTotal = Math.min(rawTotal, 4.0);
     else if (metrics < 3 && mypYear >= 4) rawTotal = Math.min(rawTotal, 6.0);
+    if (qualityIssues.length >= 2) rawTotal = Math.min(rawTotal, 3.0);
+    else if (qualityIssues.length === 1 && (cid === "C" || cid === "D")) rawTotal = Math.min(rawTotal, 4.0);
     if ((cid === "B" || cid === "C") && rawTotal > 6.5) rawTotal = 6.0;
     if (wc < 60) rawTotal = Math.min(rawTotal, 4.0);
 
@@ -247,25 +287,38 @@
     const band = level <= 2 ? "1-2" : level <= 4 ? "3-4" : level <= 6 ? "5-6" : "7-8";
     const ev = pickEvidenceSentence(clean);
     const nextFocus = (missing[0] || weak[0] || "verify diagrams/photos visually before awarding 7–8").split(" —")[0];
-    const nextStep = `Add concrete, data-backed evidence for ${nextFocus}.`;
+    const nextStep = qualityIssues.length
+      ? `Remove ${qualityIssues[0]} and add verified evidence for ${nextFocus}.`
+      : `Add concrete, data-backed evidence for ${nextFocus}.`;
 
-    const comment = commentStyle === "short"
-      ? `Preliminary level: ${level}/8 (${band}). ${strong.length ? "Strongest: " + strong.join(", ") + ". " : ""}${nextStep}`
-      : commentStyle === "moderation"
-        ? `Best-fit rubric estimate: ${level}/8 (${band}) across strands i–iv (copied prompts stripped). Evidenced: ${strong.join(", ") || "limited"}. Gaps: ${[...missing, ...weak].slice(0, 3).join("; ") || "visual check required"}.`
-        : `Suggested Level: ${level}/8 (Band ${band})\nEvidence: ${ev || "Limited quantified text evidence found."}\nGap: ${[...missing, ...weak].slice(0, 3).join("; ") || "Visual inspection needed for diagrams/photos before 7–8."}\nNext Step: ${nextStep}`;
-
-    return {
+    const critObj = {
       criterion: cid, name, word_count: wc, suggested_level: level, override_level: null, suggested_band: band,
+      strand_rows: strandRows, quality_issues: qualityIssues,
       excerpt: clean.slice(0, 400) + (clean.length > 400 ? "…" : ""),
       strengths: strong.length ? [`Strong evidence cues in: ${strong.join(", ")}.`] : ["Attempts the criterion topic."],
       evidence_found: ev ? [`"${ev}" (${wc} words, ${metrics} metric(s))`] : [],
-      missing_evidence: cid === "B" || cid === "C" ? [...missing, `Teacher must visually inspect drawings/photos in Criterion ${cid}.`] : missing,
+      missing_evidence: [
+        ...qualityIssues,
+        ...missing,
+        ...((cid === "B" || cid === "C") ? [`Teacher must visually inspect drawings/photos in Criterion ${cid}.`] : []),
+      ],
       weaknesses: weak,
       improvements: [nextStep],
-      comment,
       rag_sources: [`criterion-${cid.toLowerCase()} (built-in IB standard)`],
     };
+
+    const mbLine = cm
+      ? cm.buildManageBacSentence({
+          studentName, pronounKey, cid, overallLevel: level,
+          strongList: strandRows.filter((r) => r.level >= 4).map((r) => r.strand),
+          gapList: qualityIssues.length ? [...qualityIssues, ...missing.slice(0, 1).map((x) => x.split(" —")[0])] : missing.slice(0, 2).map((x) => x.split(" —")[0]),
+        })
+      : `Overall Criterion ${cid} level is ${level}.`;
+    critObj.managebac_line = mbLine;
+    critObj.comment = cm
+      ? cm.formatCriterionByStyle(commentStyle, critObj, studentName, pronounKey)
+      : mbLine;
+    return critObj;
   }
 
   // --- Optional In-Browser Local AI (WebLLM / WebGPU — $0 forever!) ---
@@ -340,12 +393,13 @@
   };
 
   // --- Full Report Pipeline in Browser ---
-  async function assessFileInBrowser(file, { mypYear = 5, commentStyle = "detailed", useWebLLM = false, onStatus } = {}) {
+  async function assessFileInBrowser(file, { mypYear = 5, commentStyle = "table", studentName = "", pronounKey = "they", useWebLLM = false, onStatus } = {}) {
     if (onStatus) onStatus(`Extracting text from '${file.name}' locally in your browser…`);
     const ext = await extractFileInBrowser(file);
     const { sections, confidence } = splitIntoCriteria(ext.text);
     const pageLimitOk = ext.page_count === null ? null : ext.page_count <= MAX_IB_PAGES;
     const rubric = window.IB_RUBRIC;
+    const cm = window.IB_COMMENTS;
     const critNames = Object.fromEntries(rubric.criteria.map((c) => [c.id, c.name]));
 
     const criteria = {};
@@ -354,27 +408,40 @@
 
     for (const cid of ["A", "B", "C", "D"]) {
       let cRes = null;
+      const strictBase = evaluateCriterionStrict(cid, critNames[cid], sections[cid], mypYear, commentStyle, studentName, pronounKey);
       if (useWebLLM && webllm.engine) {
         if (onStatus) onStatus(`Browser AI scoring Criterion ${cid}…`);
         try {
           cRes = await webllm.evaluateCriterion(cid, critNames[cid], sections[cid], mypYear, commentStyle);
-          if (cRes) usedWebLLM = true;
+          if (cRes) {
+            cRes.strand_rows = strictBase.strand_rows;
+            cRes.quality_issues = strictBase.quality_issues;
+            cRes.managebac_line = cm ? cm.buildManageBacSentence({
+              studentName, pronounKey, cid, overallLevel: cRes.suggested_level,
+              strongList: strictBase.strand_rows.filter((r) => r.level >= 4).map((r) => r.strand),
+              gapList: (cRes.missing_evidence || []).slice(0, 2),
+            }) : "";
+            if (commentStyle === "managebac" || commentStyle === "table") cRes.comment = cRes.managebac_line;
+            usedWebLLM = true;
+          }
         } catch {
           cRes = null;
         }
       }
-      if (!cRes) {
-        cRes = evaluateCriterionStrict(cid, critNames[cid], sections[cid], mypYear, commentStyle);
-      }
+      if (!cRes) cRes = strictBase;
       criteria[cid] = cRes;
       total += cRes.suggested_level;
     }
 
+    const ibGrade = cm ? cm.totalToIBGrade(total) : Math.max(1, Math.min(7, Math.ceil(total / 4.6)));
+    const generalReport = cm ? cm.buildGeneralReportComment(ibGrade, studentName, pronounKey, false) : "";
+    const generalReportShort = cm ? cm.buildGeneralReportComment(ibGrade, studentName, pronounKey, true) : "";
+
     const mode = usedWebLLM ? "browser_webllm" : "strict_rubric_browser";
     const modelName = usedWebLLM ? webllm.modelId : "strand-rubric-v2 (browser)";
     const summaryParts = [
-      `'${file.name}' (MYP Year ${mypYear}) — A: ${criteria.A.suggested_level}/8 · B: ${criteria.B.suggested_level}/8 · C: ${criteria.C.suggested_level}/8 · D: ${criteria.D.suggested_level}/8 (Total: ${total}/32).`,
-      usedWebLLM ? `Scored 100% locally in your browser using ${webllm.modelId}.` : "Scored with strict strand-by-strand IB rubric directly in your browser (enable Browser AI in Settings for LLM comments).",
+      `'${file.name}' (MYP Year ${mypYear}) — A: ${criteria.A.suggested_level}/8 · B: ${criteria.B.suggested_level}/8 · C: ${criteria.C.suggested_level}/8 · D: ${criteria.D.suggested_level}/8 (Total: ${total}/32 · IB Grade ${ibGrade}/7).`,
+      usedWebLLM ? `Scored 100% locally in your browser using ${webllm.modelId}.` : "Scored with strict strand-by-strand IB rubric in your browser.",
       pageLimitOk === false ? `Warning: ${ext.page_count} pages exceeds the IB 40-page limit!` : "",
       "Verify drawings/photos visually before approving final grades.",
     ].filter(Boolean);
@@ -382,12 +449,18 @@
     return {
       id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       filename: file.name,
+      student_name: studentName,
+      pronoun: pronounKey,
+      comment_style: commentStyle,
       myp_year: Number(mypYear),
       page_count: ext.page_count,
       page_limit_ok: pageLimitOk,
       segmentation_confidence: confidence,
       total_level: total,
       max_total: 32,
+      ib_grade: ibGrade,
+      general_report: generalReport,
+      general_report_short: generalReportShort,
       executive_summary: summaryParts.join(" "),
       criteria,
       visual_notes: [
@@ -421,12 +494,13 @@ ${["A","B","C","D"].map((cid) => `<tr><td>Criterion ${cid}: ${esc(rep.criteria[c
 </table>
 ${["A","B","C","D"].map((cid) => {
   const c = rep.criteria[cid];
+  const rows = (c.strand_rows || []).map((r) => `<tr><td><strong>${esc(r.strand)}</strong></td><td>${r.level}</td><td>${esc(r.well)}</td><td>${esc(r.held_back)}</td></tr>`).join("");
+  const tableHtml = rows ? `<table><tr><th>Strand</th><th>Level</th><th>What ${rep.pronoun === "she" ? "She" : rep.pronoun === "he" ? "He" : "They"} Did Well</th><th>What Held It Back</th></tr>${rows}<tr><td><strong>Overall</strong></td><td><strong>${lvl(cid)}</strong></td><td>${esc((c.strengths || []).join("; ") || "—")}</td><td>${esc((c.quality_issues || []).join("; ") || (c.missing_evidence || []).slice(0,2).join("; ") || "—")}</td></tr></table>` : "";
   return `<div class="crit"><h2>Criterion ${cid}: ${esc(c.name)} — ${lvl(cid)}/8</h2>
-  <div class="comment">${esc(c.comment)}</div>
-  <p><strong>Strengths:</strong> ${(c.strengths || []).map(esc).join("; ") || "—"}</p>
-  <p><strong>Missing / Visual Notes:</strong> ${(c.missing_evidence || []).map(esc).join("; ") || "—"}</p>
-  <p><strong>Next Steps:</strong> ${(c.improvements || []).map(esc).join("; ") || "—"}</p></div>`;
+  ${tableHtml}
+  <div class="comment"><strong>One-sentence explanation for ManageBac:</strong> ${esc(c.managebac_line || c.comment)}</div></div>`;
 }).join("")}
+${rep.general_report ? `<div class="crit"><h2>General Design Term Report Comment (IB Grade ${rep.ib_grade || ""}/7)</h2><p>${esc(rep.general_report)}</p></div>` : ""}
 <p style="font-size:11px;color:#666;margin-top:24px">Generated by DEA App (Design ePortfolio Assessment) by CcMaurice · ${esc(rep.engine_mode)} · ${esc(rep.model_name)}. All AI-suggested levels require teacher review.</p>
 </body></html>`;
     const blob = new Blob([html], { type: "text/html" });
