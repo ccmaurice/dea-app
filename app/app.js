@@ -35,6 +35,9 @@
     currentUser: null,
     currentReport: null,
     localReports: loadJson("ib_design_reports_local_v1", []),
+    rubricYear: 5,
+    rubricCrit: "ALL",
+    customClarifications: loadJson("ib_design_custom_clarifications_v1", {}),
   };
 
   function getStrandEntry(id) {
@@ -263,6 +266,7 @@
     document.querySelectorAll(".view-panel").forEach((p) => p.classList.toggle("active", p.id === `view-${viewName}`));
     const mm = document.getElementById("moreMenu");
     if (mm) mm.open = false;
+    if (viewName === "rubrics") renderRubricsView();
     if (viewName === "history") renderReportHistory();
     if (viewName === "print") renderPrintView();
     if (viewName === "dataset") renderDatasetView();
@@ -398,13 +402,51 @@
         </div>`;
     }).join("");
 
+    const authenticityCard = (() => {
+      const a = rep.authenticity || (window.IB_RUBRICS_DATA ? window.IB_RUBRICS_DATA.analyzeAuthenticitySignals({
+        fullText: ["A","B","C","D"].map((k) => rep.criteria[k]?.excerpt || "").join("\n"),
+        sections: { A: rep.criteria.A?.excerpt || "", B: rep.criteria.B?.excerpt || "", C: rep.criteria.C?.excerpt || "", D: rep.criteria.D?.excerpt || "" },
+        visualNotes: rep.visual_notes || "",
+        pageCount: rep.page_count,
+      }) : null);
+      if (!a) return "";
+      const pillCls = a.status === "Clear" ? "ok" : a.status === "Action Needed" ? "bad" : "";
+      return `
+        <div class="auth-card">
+          <div class="auth-head">
+            <h3>Authenticity &amp; Process Signals</h3>
+            <span class="auth-pill ${pillCls}">${escapeHtml(a.status)}</span>
+          </div>
+          <p class="muted" style="font-size:12px;margin:0 0 8px;">${escapeHtml(a.disclaimer)}</p>
+          <div class="auth-signals">
+            ${(a.signals || []).map((s) => `
+              <div class="auth-sig ${escapeHtml(s.level)}">
+                <span class="auth-dot"></span>
+                <div><strong>${escapeHtml(s.title)}:</strong> ${escapeHtml(s.detail)}</div>
+              </div>`).join("")}
+          </div>
+          ${a.vivaQuestions?.length ? `
+            <div class="viva-box">
+              <strong>Suggested 60-Second Student Check-In Questions (Verify Ownership):</strong>
+              <ul>${a.vivaQuestions.map((q) => `<li>${escapeHtml(q)}</li>`).join("")}</ul>
+            </div>` : ""}
+        </div>`;
+    })();
+
+    const customNote = (state.customClarifications[String(rep.myp_year)] || "").trim();
+    const clarificationBanner = customNote
+      ? `<div class="info-banner alert-ok"><strong>Your Year ${rep.myp_year} Task-Specific Clarification:</strong> ${escapeHtml(customNote)}</div>`
+      : "";
+
     area.innerHTML = `
       ${pageBanner}
       ${segBanner}
+      ${clarificationBanner}
       ${rep.visual_notes ? `<div class="info-banner">${escapeHtml(rep.visual_notes)}</div>` : ""}
       ${scorecard}
       ${formatBar}
       ${report17Card}
+      ${authenticityCard}
       <div class="panel-card">
         <label class="field">
           <span>Overall Executive Summary (${rep.teacher_approved ? "Teacher Approved" : "Provisional — Needs Review"})</span>
@@ -571,6 +613,47 @@
     } catch (err) {
       list.innerHTML = `<div class="empty-state">Report history error: ${escapeHtml(err.message)}</div>`;
     }
+  }
+
+  function renderRubricsView() {
+    const data = window.IB_RUBRICS_DATA?.YEAR_RUBRICS;
+    if (!data) return;
+    const yr = data[state.rubricYear] || data[5];
+
+    document.querySelectorAll("#rubricYearPills .fmt-pill").forEach((b) => {
+      b.classList.toggle("active", Number(b.dataset.ryear) === state.rubricYear);
+    });
+    document.querySelectorAll("#rubricCritPills .fmt-pill").forEach((b) => {
+      b.classList.toggle("active", b.dataset.rcrit === state.rubricCrit);
+    });
+
+    document.getElementById("rubricMetaBanner").innerHTML =
+      `<strong>${escapeHtml(yr.label)}</strong> · ${escapeHtml(yr.rigor)} · <strong>Command terms:</strong> ${escapeHtml(yr.commandFocus)}<br/><span class="muted" style="font-size:12.5px;">${escapeHtml(yr.summary)}</span>`;
+
+    const crits = state.rubricCrit === "ALL"
+      ? RUBRIC.criteria
+      : RUBRIC.criteria.filter((c) => c.id === state.rubricCrit);
+
+    const lvlCls = (b) => b === "0" || b === "1-2" ? "lvl-low" : b === "3-4" ? "lvl-mid" : b === "5-6" ? "lvl-good" : "lvl-top";
+    document.getElementById("rubricCardsArea").innerHTML = crits.map((c) => `
+      <div class="rubric-card" data-crit="${c.id}">
+        <h3>Criterion ${c.id}: ${escapeHtml(c.name)}</h3>
+        <div class="table-wrap" style="margin:0;">
+          <table class="strand-table">
+            <thead><tr><th style="width:78px;">Level</th><th>${escapeHtml(yr.label)} Descriptor (Paraphrased)</th></tr></thead>
+            <tbody>
+              ${["0", "1-2", "3-4", "5-6", "7-8"].map((b) => `
+                <tr>
+                  <td><span class="lvl-badge ${lvlCls(b)}">${b}</span></td>
+                  <td>${escapeHtml(yr.bands[c.id]?.[b] || "")}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `).join("");
+
+    document.getElementById("rubricCustomNote").value = state.customClarifications[String(state.rubricYear)] || "";
   }
 
   function renderAll() {
@@ -858,6 +941,24 @@
     }
     const btnHistNew = document.getElementById("btnHistoryNew");
     if (btnHistNew) btnHistNew.addEventListener("click", () => switchView("report"));
+
+    document.querySelectorAll("#rubricYearPills .fmt-pill").forEach((b) => {
+      b.addEventListener("click", () => { state.rubricYear = Number(b.dataset.ryear); renderRubricsView(); });
+    });
+    document.querySelectorAll("#rubricCritPills .fmt-pill").forEach((b) => {
+      b.addEventListener("click", () => { state.rubricCrit = b.dataset.rcrit; renderRubricsView(); });
+    });
+    document.getElementById("btnSaveRubricNote")?.addEventListener("click", () => {
+      state.customClarifications[String(state.rubricYear)] = document.getElementById("rubricCustomNote").value.trim();
+      saveJson("ib_design_custom_clarifications_v1", state.customClarifications);
+      showToast(`Saved Year ${state.rubricYear} clarification!`);
+    });
+    document.getElementById("btnClearRubricNote")?.addEventListener("click", () => {
+      delete state.customClarifications[String(state.rubricYear)];
+      document.getElementById("rubricCustomNote").value = "";
+      saveJson("ib_design_custom_clarifications_v1", state.customClarifications);
+      showToast(`Cleared Year ${state.rubricYear} clarification.`);
+    });
 
     document.getElementById("btnLoginSubmit").addEventListener("click", async () => {
       const errEl = document.getElementById("loginError");

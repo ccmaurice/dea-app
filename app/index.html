@@ -23,7 +23,7 @@
   <meta name="twitter:title" content="DEA App by CcMaurice" />
   <meta name="twitter:image" content="https://dea-app.vercel.app/assets/og-image.png" />
 
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body class="simple-mode">
   <!-- Local Teacher Login Overlay (appears when backend auth is enabled & not signed in) -->
@@ -67,6 +67,7 @@
     </div>
     <nav class="topbar-nav">
       <button class="top-tab active" data-view="report">Assess</button>
+      <button class="top-tab" data-view="rubrics">Rubrics</button>
       <button class="top-tab" data-view="history">History</button>
       <button class="top-tab" data-view="admin">Settings</button>
       <details class="more-menu" id="moreMenu">
@@ -224,6 +225,59 @@
         </div>
 
         <div id="repOutputArea" class="report-output hidden"></div>
+      </section>
+
+      <!-- 0a. MYP Years 1–5 Rubrics & Task-Specific Clarifications -->
+      <section class="view-panel" id="view-rubrics">
+        <div class="hero-header">
+          <span class="hero-eyebrow">Transparent Assessment Standards</span>
+          <h2>MYP Design Rubrics (Years 1–5)</h2>
+          <p>Inspect how Criteria A–D expectations and command terms progress across every class level, and add your own task-specific clarification notes for each unit.</p>
+        </div>
+
+        <div class="panel-card" style="margin-bottom:14px;">
+          <div class="rubric-filters">
+            <div>
+              <span class="filter-label">MYP Year / Class Level</span>
+              <div class="pill-group" id="rubricYearPills">
+                <button type="button" class="fmt-pill" data-ryear="1">Year 1</button>
+                <button type="button" class="fmt-pill" data-ryear="2">Year 2</button>
+                <button type="button" class="fmt-pill" data-ryear="3">Year 3</button>
+                <button type="button" class="fmt-pill" data-ryear="4">Year 4</button>
+                <button type="button" class="fmt-pill active" data-ryear="5">Year 5</button>
+              </div>
+            </div>
+            <div>
+              <span class="filter-label">Criterion</span>
+              <div class="pill-group" id="rubricCritPills">
+                <button type="button" class="fmt-pill active" data-rcrit="ALL">All (A–D)</button>
+                <button type="button" class="fmt-pill" data-rcrit="A">A</button>
+                <button type="button" class="fmt-pill" data-rcrit="B">B</button>
+                <button type="button" class="fmt-pill" data-rcrit="C">C</button>
+                <button type="button" class="fmt-pill" data-rcrit="D">D</button>
+              </div>
+            </div>
+          </div>
+          <div class="rubric-meta-banner" id="rubricMetaBanner"></div>
+        </div>
+
+        <div id="rubricCardsArea" class="rubric-cards-area"></div>
+
+        <div class="panel-card" style="margin-top:16px;">
+          <h3 class="subhead">Task-Specific Clarification (Optional — Saved Per Year)</h3>
+          <p class="muted" style="font-size:12px;margin-bottom:8px;">
+            Add your school or unit-specific expectations for the selected MYP Year (e.g., <em>"Students must analyse 3 recycled materials and cite ISO safety norms"</em>). Displays as a teacher reference card inside generated reports.
+          </p>
+          <textarea id="rubricCustomNote" rows="3" placeholder="Enter your class/task-specific clarification for this MYP year…"></textarea>
+          <div class="row-actions" style="margin-top:10px;">
+            <button type="button" class="btn btn-primary btn-sm" id="btnSaveRubricNote">Save Clarification</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btnClearRubricNote">Clear</button>
+          </div>
+        </div>
+
+        <p class="muted" style="font-size:11.5px;margin-top:12px;">
+          <strong>Note:</strong> Descriptors shown above are original paraphrased summaries for transparent reference. Always cross-check official moderation grades against your school's current published IB MYP Design subject guide.
+        </p>
       </section>
 
       <!-- 0b. Clean History View -->
@@ -737,9 +791,10 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=9"></script>
-  <script src="comments.js?v=9"></script>
-  <script src="browser_engine.js?v=9"></script>
-  <script src="app.js?v=9"></script>
+  <script src="data.js?v=10"></script>
+  <script src="rubrics_data.js?v=10"></script>
+  <script src="comments.js?v=10"></script>
+  <script src="browser_engine.js?v=10"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
