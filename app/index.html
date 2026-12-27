@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IB DESIGN AI — Independent MYP ePortfolio Studio</title>
+  <link rel="stylesheet" href="styles.css?v=4" />
+</head>
+<body class="simple-mode">
+  <!-- Local Teacher Login Overlay (appears when backend auth is enabled & not signed in) -->
+  <div class="login-overlay hidden" id="loginOverlay">
+    <div class="login-card">
+      <div class="brand" style="margin-bottom:12px;">
+        <div class="brand-mark">ID</div>
+        <div>
+          <h1 style="font-size:18px;">IB DESIGN AI</h1>
+          <p class="subtitle">Teacher Portal · 100% Local &amp; Private</p>
+        </div>
+      </div>
+      <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
+        Sign in to upload full student ePortfolios, generate Criterion A–D assessment reports, and manage your independent AI dataset.
+      </p>
+      <label class="field" style="margin-bottom:10px;">
+        <span>Email</span>
+        <input type="text" id="loginEmail" value="teacher@school.local" autocomplete="username" />
+      </label>
+      <label class="field" style="margin-bottom:12px;">
+        <span>Password</span>
+        <input type="password" id="loginPassword" value="design2026" autocomplete="current-password" />
+      </label>
+      <button class="btn btn-primary btn-block" id="btnLoginSubmit">Sign In</button>
+      <p class="status-text" id="loginError" style="color:#a63434; margin-top:8px;"></p>
+      <p class="login-hint">
+        First-run local login: <code>teacher@school.local</code> / <code>design2026</code><br/>
+        (You can change the password anytime in the Admin tab.)
+      </p>
+    </div>
+  </div>
+
+  <!-- Simple Top Bar (always visible — clean, focused navigation) -->
+  <header class="topbar">
+    <div class="topbar-brand">
+      <div class="brand-mark">ID</div>
+      <div>
+        <strong>IB DESIGN AI</strong>
+        <span class="topbar-sub" id="topbarStatusText">Checking…</span>
+      </div>
+    </div>
+    <nav class="topbar-nav">
+      <button class="top-tab active" data-view="report">Assess</button>
+      <button class="top-tab" data-view="history">History</button>
+      <button class="top-tab" data-view="admin">Settings</button>
+      <details class="more-menu" id="moreMenu">
+        <summary class="top-tab">Tools ▾</summary>
+        <div class="more-dropdown">
+          <button type="button" data-view="editor">ePortfolio Builder</button>
+          <button type="button" data-view="generator">Template Generator</button>
+          <button type="button" data-view="kb">Knowledge Base / RAG</button>
+          <button type="button" data-view="dataset">Training Dataset</button>
+          <button type="button" data-view="print">Print / PDF</button>
+        </div>
+      </details>
+      <button class="top-tab subtle" id="btnLogoutTop" title="Sign out">Sign Out</button>
+    </nav>
+  </header>
+
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">ID</div>
+        <div>
+          <h1>IB DESIGN AI</h1>
+          <p class="subtitle">Local MYP 1–5 · Zero Paid APIs</p>
+        </div>
+      </div>
+
+      <div class="system-strip" id="systemStrip">
+        <span class="dot-live offline" id="backendDot"></span>
+        <span id="backendStatusText">Checking backend…</span>
+      </div>
+
+      <nav class="view-tabs" aria-label="Workspace views">
+        <button class="view-tab active" data-view="report">Assess Report</button>
+        <button class="view-tab" data-view="editor">ePortfolio</button>
+        <button class="view-tab" data-view="generator">Generator</button>
+        <button class="view-tab" data-view="kb">KB / RAG</button>
+        <button class="view-tab" data-view="dataset">Dataset <span class="badge" id="datasetCountBadge">0</span></button>
+        <button class="view-tab" data-view="admin">Admin</button>
+        <button class="view-tab" data-view="print">Print / PDF</button>
+        <button class="view-tab" id="btnLogoutNav" title="Sign out">Sign Out</button>
+      </nav>
+
+      <div class="progress-card">
+        <div class="progress-row">
+          <span>Portfolio completion</span>
+          <strong id="completionPct">0%</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="completionBar"></div>
+        </div>
+        <p class="progress-meta" id="totalWordsLabel">0 words · 0/16 strands drafted</p>
+      </div>
+
+      <div class="criteria-nav" id="criteriaNav"></div>
+
+      <div class="sidebar-footer">
+        <div class="io-row">
+          <button class="btn btn-secondary btn-sm" id="btnExportJson">Save Backup</button>
+          <label class="btn btn-secondary btn-sm file-btn">
+            Load Backup
+            <input type="file" id="inputImportJson" accept=".json" hidden />
+          </label>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btnLoadSample">Load Sample Project</button>
+      </div>
+    </aside>
+
+    <!-- Main Center Workspace -->
+    <main class="main-area">
+      <!-- 0. One-Click Upload Full ePortfolio & Assessment Report View -->
+      <section class="view-panel active" id="view-report">
+        <div class="section-head">
+          <div>
+            <h2>Upload ePortfolio → Full Assessment Report</h2>
+            <p class="muted">
+              Upload a complete student <strong>PDF, DOCX, or TXT</strong> ePortfolio. Automatically checks the <strong>IB 40-page limit</strong>, splits Criteria A–D, suggests levels (<strong>/8 each · /32 total</strong>), and writes editable teacher comments.
+            </p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="project-grid">
+            <label class="field span-2">
+              <span>Full ePortfolio File (PDF, DOCX, or TXT — up to 15 MB)</span>
+              <input type="file" id="repFile" accept=".pdf,.docx,.txt,.md" class="file-input-box" />
+            </label>
+            <label class="field">
+              <span>MYP Year Level</span>
+              <select id="repYear">
+                <option value="1">MYP Year 1 (Grade 6)</option>
+                <option value="2">MYP Year 2 (Grade 7)</option>
+                <option value="3">MYP Year 3 (Grade 8)</option>
+                <option value="4">MYP Year 4 (Grade 9)</option>
+                <option value="5" selected>MYP Year 5 (Grade 10 / ePortfolio)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Assessment Engine</span>
+              <select id="repMode">
+                <option value="auto" selected>Auto (AI + Rubric fallback)</option>
+                <option value="webllm">Browser AI — WebLLM (Vercel / $0)</option>
+                <option value="ollama">Local Ollama (PC Backend)</option>
+                <option value="offline">Strict IB Rubric (instant)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Teacher Comment Style</span>
+              <select id="repStyle">
+                <option value="detailed" selected>Detailed (4-line structured)</option>
+                <option value="short">Short (2–3 sentences)</option>
+                <option value="moderation">Moderation (formal panel)</option>
+              </select>
+            </label>
+            <div class="field" style="justify-content:flex-end;">
+              <button class="btn btn-primary" id="btnRunFullReport">Upload &amp; Generate Report</button>
+            </div>
+          </div>
+          <p class="status-text" id="repStatus" style="margin-top:10px;">
+            Tip: For best AI accuracy on 8–16 GB RAM, run your local Ollama model (`deepseek-r1:8b`, `qwen3:4b`, or fine-tuned `ib-design-coach`).
+          </p>
+        </div>
+
+        <div id="repOutputArea" class="report-output hidden"></div>
+      </section>
+
+      <!-- 0b. Clean History View -->
+      <section class="view-panel" id="view-history">
+        <div class="section-head">
+          <div>
+            <h2>Assessment History</h2>
+            <p class="muted">Re-open, edit, approve, or download any past ePortfolio report.</p>
+          </div>
+          <button class="btn btn-primary btn-sm" id="btnHistoryNew">+ New Assessment</button>
+        </div>
+        <div id="repHistoryList" class="dataset-list"></div>
+      </section>
+
+      <!-- 1. Editor View -->
+      <section class="view-panel" id="view-editor">
+        <header class="project-bar">
+          <div class="project-grid">
+            <label class="field">
+              <span>Project Title</span>
+              <input type="text" id="metaTitle" placeholder="e.g., Modular Study Desk Organizer" />
+            </label>
+            <label class="field">
+              <span>MYP Year Level</span>
+              <select id="metaYear">
+                <option value="1">MYP Year 1 (Grade 6)</option>
+                <option value="2">MYP Year 2 (Grade 7)</option>
+                <option value="3">MYP Year 3 (Grade 8)</option>
+                <option value="4">MYP Year 4 (Grade 9)</option>
+                <option value="5" selected>MYP Year 5 (Grade 10 / ePortfolio)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Client / Target Audience</span>
+              <input type="text" id="metaClient" placeholder="e.g., Year 5 Exam Students" />
+            </label>
+            <label class="field">
+              <span>Global Context</span>
+              <select id="metaContext">
+                <option value="">Select context…</option>
+                <option>Identities and relationships</option>
+                <option>Orientation in space and time</option>
+                <option>Personal and cultural expression</option>
+                <option>Scientific and technical innovation</option>
+                <option>Globalization and sustainability</option>
+                <option>Fairness and development</option>
+              </select>
+            </label>
+            <label class="field span-2">
+              <span>Student Name / ID (private — stripped on dataset export)</span>
+              <input type="text" id="metaStudent" placeholder="Optional" />
+            </label>
+          </div>
+          <div class="save-indicator" id="saveIndicator">Saved locally</div>
+        </header>
+
+        <article class="strand-card">
+          <div class="strand-header">
+            <div>
+              <span class="criterion-pill" id="strandPill">Criterion A</span>
+              <h2 id="strandTitle">A.i — Need for a solution</h2>
+              <p class="command-line">
+                <strong>Command term:</strong> <span id="strandCommand">Explain and justify</span>
+              </p>
+            </div>
+            <div class="strand-stats">
+              <span class="stat-chip" id="strandWords">0 words</span>
+              <span class="stat-chip band-chip" id="strandSavedBand">Unreviewed</span>
+            </div>
+          </div>
+
+          <p class="strand-focus" id="strandFocus"></p>
+
+          <details class="prompt-details" open>
+            <summary>Guidance &amp; self-check list</summary>
+            <p class="hint-text" id="strandHint"></p>
+            <ul class="checklist" id="strandChecklist"></ul>
+          </details>
+
+          <div class="editor-toolbar">
+            <span class="toolbar-label">Student Evidence Draft</span>
+            <div class="row-actions">
+              <label class="btn btn-secondary btn-sm file-btn" title="Extract text from PDF, DOCX, TXT, or inspect image metadata">
+                Upload PDF/DOCX/IMG
+                <input type="file" id="inputExtractFile" accept=".pdf,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,.webp" hidden />
+              </label>
+              <button class="btn btn-ghost btn-sm" id="btnInsertOutline">Insert Outline</button>
+            </div>
+          </div>
+
+          <div class="info-banner hidden" id="extractBanner"></div>
+
+          <textarea
+            id="strandEditor"
+            class="strand-textarea"
+            placeholder="Write, paste, or upload student evidence for this strand..."
+          ></textarea>
+
+          <div class="attachments-box">
+            <div class="attachments-head">
+              <h3>Visual Evidence / Sketches / Photos</h3>
+              <label class="btn btn-secondary btn-sm file-btn">
+                + Add Image
+                <input type="file" id="inputAddImage" accept="image/*" multiple hidden />
+              </label>
+            </div>
+            <p class="attachments-note">Stored locally in your browser (auto-resized for fast saving).</p>
+            <div class="attachments-grid" id="attachmentsGrid"></div>
+          </div>
+
+          <div class="strand-footer-nav">
+            <button class="btn btn-secondary" id="btnPrevStrand">← Previous Strand</button>
+            <button class="btn btn-primary" id="btnNextStrand">Next Strand →</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. Intelligent ePortfolio Generator View -->
+      <section class="view-panel" id="view-generator">
+        <div class="section-head">
+          <div>
+            <h2>Intelligent ePortfolio Generator</h2>
+            <p class="muted">
+              Generates structured MYP Years 1–5 templates separating teacher guidance, student evidence placeholders, and checklists.
+              <strong>Never fabricates research, photos, or test results.</strong>
+            </p>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <div class="project-grid">
+            <label class="field">
+              <span>Project Title</span>
+              <input type="text" id="genTitle" placeholder="e.g., Sustainable School Desk Caddy" />
+            </label>
+            <label class="field">
+              <span>MYP Year</span>
+              <select id="genYear">
+                <option value="1">MYP Year 1 (Grade 6)</option>
+                <option value="2">MYP Year 2 (Grade 7)</option>
+                <option value="3">MYP Year 3 (Grade 8)</option>
+                <option value="4">MYP Year 4 (Grade 9)</option>
+                <option value="5" selected>MYP Year 5 (Grade 10 / ePortfolio)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Project Theme</span>
+              <input type="text" id="genTheme" placeholder="e.g., Circular design &amp; student productivity" />
+            </label>
+            <label class="field">
+              <span>Client / Target Audience</span>
+              <input type="text" id="genClient" placeholder="e.g., Middle school library users" />
+            </label>
+            <label class="field span-2">
+              <span>Design Brief / Context (teacher-provided)</span>
+              <textarea id="genBrief" rows="2" placeholder="Describe the problem context and constraints..."></textarea>
+            </label>
+            <label class="field">
+              <span>Learning Objectives (one per line)</span>
+              <textarea id="genObjectives" rows="3" placeholder="Conduct primary user interviews&#10;Create dimensioned working drawings"></textarea>
+            </label>
+            <label class="field">
+              <span>Success Criteria (one per line)</span>
+              <textarea id="genSuccess" rows="3" placeholder="Fits within 250 × 150 mm desk zone&#10;Cost under $12 per unit"></textarea>
+            </label>
+          </div>
+
+          <div class="criteria-checks">
+            <span>Include Criteria:</span>
+            <label><input type="checkbox" class="gen-crit" value="A" checked /> A — Inquiring</label>
+            <label><input type="checkbox" class="gen-crit" value="B" checked /> B — Developing</label>
+            <label><input type="checkbox" class="gen-crit" value="C" checked /> C — Creating</label>
+            <label><input type="checkbox" class="gen-crit" value="D" checked /> D — Evaluating</label>
+          </div>
+
+          <div class="row-actions" style="margin-top: 12px;">
+            <button class="btn btn-primary" id="btnGenPreview">Generate Template Preview</button>
+            <button class="btn btn-secondary" id="btnGenLoadEditor">Load Into Editor</button>
+            <button class="btn btn-accent" id="btnGenDocx">Export DOCX</button>
+          </div>
+        </div>
+
+        <div id="genPreviewArea" class="gen-preview"></div>
+      </section>
+
+      <!-- 3. Knowledge Base / RAG View -->
+      <section class="view-panel" id="view-kb">
+        <div class="section-head">
+          <div>
+            <h2>Educational Knowledge Base &amp; RAG</h2>
+            <p class="muted">
+              Upload your own school-approved rubrics, teaching notes, or exemplar guides (PDF, DOCX, TXT, MD).
+              Every AI assessment retrieves and cites relevant passages before evaluating student work.
+            </p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btnKbReindex">Re-index Folder</button>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="subhead">Upload Knowledge Document</h3>
+          <div class="kb-upload-grid">
+            <label class="field">
+              <span>Document Title</span>
+              <input type="text" id="kbTitle" placeholder="e.g., Year 3 Criterion B School Rubric" />
+            </label>
+            <label class="field">
+              <span>Category</span>
+              <select id="kbCategory">
+                <option value="criterion-a">Criterion A</option>
+                <option value="criterion-b">Criterion B</option>
+                <option value="criterion-c">Criterion C</option>
+                <option value="criterion-d">Criterion D</option>
+                <option value="assessment-rubrics">Assessment Rubrics</option>
+                <option value="teacher-feedback">Teacher Feedback</option>
+                <option value="exemplars">Exemplars</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Criterion Tag</span>
+              <select id="kbCriterion">
+                <option value="all">All Criteria</option>
+                <option value="A">A</option>
+                <option value="B">B</option>
+                <option value="C">C</option>
+                <option value="D">D</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>MYP Year</span>
+              <select id="kbYear">
+                <option value="all">All Years (1–5)</option>
+                <option value="1">Year 1</option>
+                <option value="2">Year 2</option>
+                <option value="3">Year 3</option>
+                <option value="4">Year 4</option>
+                <option value="5">Year 5</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-actions" style="margin-top:10px;">
+            <input type="file" id="kbFile" accept=".pdf,.docx,.txt,.md,.csv,.json" />
+            <button class="btn btn-primary btn-sm" id="btnKbUpload">Upload &amp; Index</button>
+          </div>
+        </div>
+
+        <div class="panel-card" style="margin-top:14px;">
+          <h3 class="subhead">Test RAG Retrieval</h3>
+          <div class="row-actions">
+            <input type="text" id="kbSearchQuery" placeholder="e.g., measurable design specifications Year 5..." style="flex:1;" />
+            <button class="btn btn-secondary btn-sm" id="btnKbSearch">Search</button>
+          </div>
+          <div id="kbSearchResults" class="rag-results"></div>
+        </div>
+
+        <h3 class="subhead" style="margin:18px 0 8px;">Indexed Documents</h3>
+        <div id="kbDocsList" class="dataset-list"></div>
+      </section>
+
+      <!-- 4. Training Dataset Centre -->
+      <section class="view-panel" id="view-dataset">
+        <div class="section-head">
+          <div>
+            <h2>Independent Training Dataset Centre</h2>
+            <p class="muted">
+              Stores <strong>only teacher-approved</strong> examples for LoRA fine-tuning. Never auto-adds unapproved student submissions.
+            </p>
+          </div>
+          <div class="row-actions">
+            <button class="btn btn-primary btn-sm" id="btnExportJsonl">Export Train JSONL</button>
+            <button class="btn btn-secondary btn-sm" id="btnExportValJsonl">Export Val JSONL</button>
+          </div>
+        </div>
+
+        <div class="dataset-stats-grid">
+          <div class="mini-stat">
+            <span class="mini-label">Total Approved</span>
+            <strong id="statCollectedCount">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Train / Val Split</span>
+            <strong id="statStarterCount">0 / 0</strong>
+          </div>
+          <div class="mini-stat">
+            <span class="mini-label">Fine-Tune Milestone</span>
+            <strong id="statMilestone">0 / 100</strong>
+          </div>
+        </div>
+
+        <div class="dataset-controls">
+          <select id="filterCriterion">
+            <option value="">All Criteria</option>
+            <option value="A">Criterion A</option>
+            <option value="B">Criterion B</option>
+            <option value="C">Criterion C</option>
+            <option value="D">Criterion D</option>
+          </select>
+          <select id="filterBand">
+            <option value="">All Bands</option>
+            <option value="0">Band 0</option>
+            <option value="1-2">Band 1-2</option>
+            <option value="3-4">Band 3-4</option>
+            <option value="5-6">Band 5-6</option>
+            <option value="7-8">Band 7-8</option>
+          </select>
+          <select id="filterSplit">
+            <option value="">All Splits</option>
+            <option value="train">Train</option>
+            <option value="val">Val</option>
+            <option value="test">Test</option>
+          </select>
+        </div>
+
+        <div id="datasetList" class="dataset-list"></div>
+      </section>
+
+      <!-- 5. Admin & Model Manager View -->
+      <section class="view-panel" id="view-admin">
+        <div class="section-head">
+          <div>
+            <h2>System &amp; Local AI Model Manager</h2>
+            <p class="muted">Monitor local Ollama models, knowledge base stats, inference logs, and audit trail.</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btnRefreshAdmin">Refresh</button>
+        </div>
+
+        <div class="dataset-stats-grid" id="adminStatsGrid">
+          <div class="mini-stat"><span class="mini-label">KB Docs / Chunks</span><strong id="admKb">0 / 0</strong></div>
+          <div class="mini-stat"><span class="mini-label">Assessments (Approved)</span><strong id="admAssess">0 (0)</strong></div>
+          <div class="mini-stat"><span class="mini-label">Dataset Examples</span><strong id="admDataset">0</strong></div>
+        </div>
+
+        <div class="panel-card" style="margin-bottom:14px;">
+          <h3 class="subhead">Browser AI (WebLLM — Free on Vercel, Private in Browser)</h3>
+          <p class="muted" style="font-size:12.5px; margin-bottom:10px;">
+            Runs a quantized open-weight Qwen model <strong>directly inside Chrome/Edge via WebGPU</strong> — zero server, zero API fees, student PDFs never leave your device.
+          </p>
+          <div class="project-grid">
+            <label class="field">
+              <span>Browser AI Model</span>
+              <select id="webllmModelSelect">
+                <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC" selected>Qwen2.5-1.5B (Fast · ~1 GB once)</option>
+                <option value="Qwen2.5-3B-Instruct-q4f16_1-MLC">Qwen2.5-3B (Sharper · ~1.9 GB once)</option>
+              </select>
+            </label>
+            <div class="field" style="justify-content:flex-end;">
+              <button class="btn btn-primary" id="btnEnableWebLLM">Enable Browser AI</button>
+            </div>
+          </div>
+          <div class="progress-track" style="margin-top:10px;">
+            <div class="progress-fill" id="webllmProgressBar"></div>
+          </div>
+          <p class="status-text" id="webllmStatusText" style="margin-top:6px;">Not loaded yet — Strict IB Rubric works instantly without downloading.</p>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="subhead">Switch Local AI Models (No Restart Needed)</h3>
+          <div class="project-grid">
+            <label class="field">
+              <span>Ollama Endpoint</span>
+              <input type="text" id="admOllamaUrl" value="http://127.0.0.1:11434" />
+            </label>
+            <label class="field">
+              <span>Active Chat / Assessment Model</span>
+              <input type="text" id="admChatModel" value="qwen3:4b" />
+            </label>
+            <label class="field">
+              <span>Local Embedding Model (optional)</span>
+              <input type="text" id="admEmbedModel" value="nomic-embed-text" />
+            </label>
+            <div class="field" style="justify-content:flex-end;">
+              <button class="btn btn-primary" id="btnSaveModelCfg">Save Model Configuration</button>
+            </div>
+          </div>
+          <p class="status-text" id="admOllamaInfo" style="margin-top:8px;">Check backend status to see installed Ollama models.</p>
+        </div>
+
+        <div class="two-col-logs">
+          <div class="panel-card">
+            <h3 class="subhead">Recent Inference Logs</h3>
+            <div id="admInferenceLogs" class="log-list"></div>
+          </div>
+          <div class="panel-card">
+            <h3 class="subhead">Audit Trail</h3>
+            <div id="admAuditLogs" class="log-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Print / PDF ePortfolio View -->
+      <section class="view-panel" id="view-print">
+        <div class="print-toolbar no-print">
+          <div>
+            <h2>ePortfolio Print / PDF Preview</h2>
+            <p class="muted">Clean criterion-by-criterion document ready for PDF export.</p>
+          </div>
+          <div class="row-actions">
+            <label class="toggle-inline">
+              <input type="checkbox" id="chkIncludeFeedbackPrint" checked />
+              Include saved feedback
+            </label>
+            <button class="btn btn-primary" id="btnPrintPdf">Print / Save as PDF</button>
+          </div>
+        </div>
+        <div class="print-document" id="printDocument"></div>
+      </section>
+    </main>
+
+    <!-- Right Feedback Coach Drawer -->
+    <aside class="coach-panel">
+      <div class="coach-header">
+        <h2>Assessment &amp; Coach</h2>
+        <span class="mode-pill" id="activeModeLabel">Auto · Local</span>
+      </div>
+
+      <div class="mode-switch" role="tablist">
+        <button class="mode-btn active" data-mode="auto">Auto (RAG)</button>
+        <button class="mode-btn" data-mode="offline">Offline</button>
+        <button class="mode-btn" data-mode="ollama">Ollama</button>
+      </div>
+
+      <label class="field">
+        <span>Teacher Comment Style</span>
+        <select id="commentStyle">
+          <option value="detailed">Detailed (4-line structured)</option>
+          <option value="short">Short (2–3 sentences)</option>
+          <option value="moderation">Moderation (formal panel)</option>
+        </select>
+      </label>
+
+      <div class="ollama-box hidden" id="ollamaSettings">
+        <label class="field">
+          <span>Ollama Endpoint</span>
+          <input type="text" id="ollamaUrl" value="http://127.0.0.1:11434" />
+        </label>
+        <label class="field">
+          <span>Model Name</span>
+          <input type="text" id="ollamaModel" value="qwen3:4b" placeholder="e.g., qwen3:4b or ib-design-coach" />
+        </label>
+        <div class="row-actions">
+          <button class="btn btn-secondary btn-sm" id="btnTestOllama">Test Connection</button>
+          <span class="status-text" id="ollamaStatus">Not tested</span>
+        </div>
+      </div>
+
+      <button class="btn btn-primary btn-block" id="btnGenerateFeedback">
+        Assess Evidence &amp; Feedback
+      </button>
+      <p class="coach-subnote" id="coachStatus">
+        Evaluates actual evidence only — never invents missing work.
+      </p>
+
+      <div class="rag-cite-box hidden" id="ragCiteBox"></div>
+
+      <div class="feedback-form">
+        <label class="field">
+          <span>Suggested / Override Band</span>
+          <select id="fbBand">
+            <option value="">Select band…</option>
+            <option value="0">0 — Not present</option>
+            <option value="1-2">1-2 — Limited</option>
+            <option value="3-4">3-4 — Adequate</option>
+            <option value="5-6">5-6 — Substantial</option>
+            <option value="7-8">7-8 — Excellent</option>
+            <option value="Needs more evidence">Needs more evidence</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span>Evidence (from student text)</span>
+          <textarea id="fbEvidence" rows="3" placeholder="Specific details observed…"></textarea>
+        </label>
+
+        <label class="field">
+          <span>Gap (missing vs command term)</span>
+          <textarea id="fbGap" rows="3" placeholder="What is missing for the next band…"></textarea>
+        </label>
+
+        <label class="field">
+          <span>Next Step (actionable recommendation)</span>
+          <textarea id="fbNextStep" rows="3" placeholder="One concrete improvement…"></textarea>
+        </label>
+
+        <label class="field">
+          <span>Final Teacher Comment (editable)</span>
+          <textarea id="fbFullComment" rows="3" placeholder="Generated comment in selected style…"></textarea>
+        </label>
+
+        <label class="toggle-inline">
+          <input type="checkbox" id="chkAnonymize" checked />
+          Strip student/client names on dataset save
+        </label>
+
+        <button class="btn btn-secondary btn-block" id="btnSaveFeedback">
+          Approve &amp; Save Feedback
+        </button>
+        <button class="btn btn-accent btn-block" id="btnAddToDataset">
+          + Save Approved to Dataset
+        </button>
+      </div>
+
+      <details class="band-ref">
+        <summary>Active strand band descriptors</summary>
+        <div id="bandDescriptorsList"></div>
+      </details>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js?v=5"></script>
+  <script src="browser_engine.js?v=5"></script>
+  <script src="app.js?v=5"></script>
+</body>
+</html>

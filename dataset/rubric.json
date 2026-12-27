@@ -1,0 +1,445 @@
+{
+  "schema_version": "1.0",
+  "framework": "IB MYP Design (Year 5 / ePortfolio) — Original Paraphrased Teacher Guide",
+  "note": "Descriptors are paraphrased for independent use inside this app and dataset tooling. Always cross-check final moderation grades with your school's current subject guide.",
+  "system_prompt": "You are an IB MYP Design teacher giving constructive, criterion-aligned ePortfolio feedback. Evaluate only the text provided and never invent missing work, images, or data. Always respond with these exact four lines:\nSuggested Band: <0 | 1-2 | 3-4 | 5-6 | 7-8>\nEvidence: <specific details present in the student work>\nGap: <what is missing relative to the strand command term>\nNext Step: <one concrete, actionable improvement the student can do now>",
+  "bands": ["0", "1-2", "3-4", "5-6", "7-8"],
+  "criteria": [
+    {
+      "id": "A",
+      "name": "Inquiring and analysing",
+      "shortName": "Inquiring",
+      "color": "#1d5b4c",
+      "summary": "Understand the problem, plan targeted research, examine existing solutions, and write a focused design brief.",
+      "strands": [
+        {
+          "id": "A.i",
+          "strand": "i",
+          "title": "Need for a solution",
+          "commandTerm": "Explain and justify",
+          "focus": "Explain and justify why a solution is needed for a specific problem affecting an authentic client or target audience.",
+          "promptHint": "State the problem clearly, identify the client/audience, explain causes and real consequences with evidence, and justify why solving it matters.",
+          "checklist": [
+            "Specific client or target audience is named",
+            "Problem causes and daily impact are explained",
+            "Evidence (survey, quote, observation, or stat) supports urgency",
+            "Clear justification for why a new solution is worth building"
+          ],
+          "signals": {
+            "evidence": ["survey", "interview", "observed", "percent", "%", "minutes", "hours", "times", "poll", "students", "users", "reported", "measured", "because", "therefore", "data"],
+            "justification": ["need", "justify", "impact", "consequence", "urgent", "important", "fails", "causes", "results in", "problem", "struggle", "frustrat", "cost", "waste"]
+          },
+          "bandDescriptors": {
+            "0": "No relevant problem statement or client need is present.",
+            "1-2": "States the problem briefly or vaguely with little context about who is affected.",
+            "3-4": "Outlines the need for a solution and identifies a user, but provides limited reasoning or evidence.",
+            "5-6": "Explains the problem and its impact clearly with some supporting context or evidence.",
+            "7-8": "Explains and thoroughly justifies the need for a solution using compelling, specific evidence and clear consequences for the client/audience."
+          }
+        },
+        {
+          "id": "A.ii",
+          "strand": "ii",
+          "title": "Research plan",
+          "commandTerm": "Identify and prioritize",
+          "focus": "Identify and prioritize the primary and secondary research needed to develop a solution.",
+          "promptHint": "List specific research questions, label each as primary or secondary, explain the method/source, and justify priority order (high/medium/low).",
+          "checklist": [
+            "Both primary (interviews, tests, surveys) and secondary research are included",
+            "Specific, focused research questions are written",
+            "Clear priority ranking (e.g., High/Medium/Low or 1–5)",
+            "Brief explanation of why high-priority items come first"
+          ],
+          "signals": {
+            "evidence": ["primary", "secondary", "interview", "survey", "observation", "article", "source", "datasheet", "standard", "website", "expert", "questionnaire"],
+            "justification": ["priority", "priorit", "high", "medium", "low", "first", "essential", "critical", "because", "before", "informs", "needed to"]
+          },
+          "bandDescriptors": {
+            "0": "No research plan is provided.",
+            "1-2": "Lists a few general topics to look up with no distinction between primary and secondary research.",
+            "3-4": "Identifies some primary and secondary research sources, with basic or missing prioritization.",
+            "5-6": "Constructs a structured research plan identifying relevant primary and secondary research with clear priority levels.",
+            "7-8": "Identifies and clearly prioritizes comprehensive primary and secondary research with strong justification for sequencing and methods."
+          }
+        },
+        {
+          "id": "A.iii",
+          "strand": "iii",
+          "title": "Analysis of existing products",
+          "commandTerm": "Analyse",
+          "focus": "Analyse a range of existing products that inspire a solution to the problem.",
+          "promptHint": "Compare 3–4 relevant products across consistent criteria (materials, cost, ergonomics, strengths, flaws, sustainability) and extract takeaways for your own design.",
+          "checklist": [
+            "At least 3 relevant existing products compared",
+            "Consistent analysis categories (function, materials, cost, user feedback, sustainability)",
+            "Strengths and weaknesses backed by specifics",
+            "Explicit design takeaways borrowed or avoided"
+          ],
+          "signals": {
+            "evidence": ["product", "cost", "$", "€", "£", "material", "weight", "size", "cm", "mm", "kg", "rating", "review", "feature", "compared", "versus"],
+            "justification": ["strength", "weakness", "limitation", "advantage", "disadvantage", "inspire", "takeaway", "adopt", "avoid", "improve", "however", "whereas", "unlike"]
+          },
+          "bandDescriptors": {
+            "0": "No existing products are examined.",
+            "1-2": "Describes one or two products superficially with mostly opinions.",
+            "3-4": "Describes several existing products noting basic pros and cons, with limited comparative depth.",
+            "5-6": "Analyses a range of relevant products using consistent criteria and notes useful insights.",
+            "7-8": "Critically analyses a varied range of existing products with detailed evidence and clearly translates findings into inspiration for the new solution."
+          }
+        },
+        {
+          "id": "A.iv",
+          "strand": "iv",
+          "title": "Design brief",
+          "commandTerm": "Develop a detailed summary",
+          "focus": "Develop a detailed design brief that summarizes the analysis of relevant research.",
+          "promptHint": "Synthesize what you discovered across primary/secondary research and product analysis, clearly stating what you intend to design, for whom, and key constraints.",
+          "checklist": [
+            "Synthesizes key insights from research (not just a copy-paste list)",
+            "Clearly defines what solution will be designed and for whom",
+            "States main constraints (budget, materials, time, safety, environment)",
+            "Connects design direction directly back to research findings"
+          ],
+          "signals": {
+            "evidence": ["research", "survey", "interview", "analysis", "product", "found", "showed", "budget", "constraint", "time", "material", "audience", "client"],
+            "justification": ["therefore", "consequently", "as a result", "intend", "will design", "summary", "based on", "leading to", "must", "ensures"]
+          },
+          "bandDescriptors": {
+            "0": "No design brief is presented.",
+            "1-2": "Gives a very brief statement of what will be made with little link to research.",
+            "3-4": "Develops a basic design brief summarizing some research findings.",
+            "5-6": "Develops a clear design brief summarizing relevant research and identifying the intended solution and constraints.",
+            "7-8": "Develops a detailed, tightly synthesized design brief that directly links research insights, constraints, and product analysis to a clear design goal."
+          }
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "Developing ideas",
+      "shortName": "Developing",
+      "color": "#26547c",
+      "summary": "Translate research into measurable specifications, explore diverse ideas, justify one choice, and plan details accurately.",
+      "strands": [
+        {
+          "id": "B.i",
+          "strand": "i",
+          "title": "Design specification",
+          "commandTerm": "Develop and clearly state",
+          "focus": "Develop a design specification that clearly states measurable success criteria for the solution.",
+          "promptHint": "Write numbered criteria across categories (aesthetics, cost, customer, environment, safety, size, function, materials), include measurable targets, how each will be tested, and justify why it matters.",
+          "checklist": [
+            "Covers multiple categories (e.g., ACCESS FM / function, safety, cost, size, materials)",
+            "Targets are measurable (numbers, dimensions, thresholds, time, cost)",
+            "Each criterion states a testing method",
+            "Links criteria back to research findings"
+          ],
+          "signals": {
+            "evidence": ["cm", "mm", "kg", "g", "hours", "minutes", "seconds", "$", "€", "£", "%", "max", "min", "under", "least", "test", "measure", "scale"],
+            "justification": ["aesthetic", "cost", "safety", "size", "function", "material", "environment", "sustainability", "user", "because", "research", "criterion", "success"]
+          },
+          "bandDescriptors": {
+            "0": "No design specification is provided.",
+            "1-2": "Lists a few vague wishes (e.g., 'looks nice', 'easy to use') without measurable criteria.",
+            "3-4": "Outlines basic design requirements, though several lack measurable targets or justification.",
+            "5-6": "Develops a structured specification with mostly measurable success criteria linked to the brief.",
+            "7-8": "Develops a comprehensive, measurable, and justified design specification covering key categories with clear verification methods."
+          }
+        },
+        {
+          "id": "B.ii",
+          "strand": "ii",
+          "title": "Feasible design ideas",
+          "commandTerm": "Develop a range",
+          "focus": "Develop a range of feasible design ideas that can be clearly interpreted by others.",
+          "promptHint": "Describe multiple distinct concepts (3–4+) with annotations on form, materials, dimensions, joinery/components, function, and quick checks against the specification.",
+          "checklist": [
+            "At least 3 genuinely distinct, feasible concepts",
+            "Clear labels/annotations explaining how each works",
+            "Dimensions, materials, or construction details noted",
+            "Initial feedback or specification check included"
+          ],
+          "signals": {
+            "evidence": ["idea 1", "idea 2", "idea 3", "concept", "option", "sketch", "labeled", "annotation", "dimension", "cm", "mm", "material", "joint", "hinge", "layer"],
+            "justification": ["different", "alternative", "feasible", "specification", "pros", "cons", "advantage", "disadvantage", "feedback", "interpret", "compare"]
+          },
+          "bandDescriptors": {
+            "0": "No design ideas are shown or described.",
+            "1-2": "Presents one or two rough ideas with minimal labeling or clarity.",
+            "3-4": "Presents a small range of ideas that communicate general intent, with missing technical detail.",
+            "5-6": "Develops a solid range of feasible, clearly annotated ideas that others can understand.",
+            "7-8": "Develops a diverse range of highly feasible, thoroughly annotated ideas with dimensions, construction clarity, and specification links."
+          }
+        },
+        {
+          "id": "B.iii",
+          "strand": "iii",
+          "title": "Chosen design justification",
+          "commandTerm": "Present and justify",
+          "focus": "Present the chosen design and justify its selection.",
+          "promptHint": "Compare all candidate concepts fairly against your numbered design specifications (e.g., weighted decision matrix) and explain the trade-offs, client input, and final choice.",
+          "checklist": [
+            "Chosen idea is clearly presented",
+            "Direct comparison against the design specification criteria",
+            "Objective scoring/decision matrix or structured evaluation",
+            "Trade-offs and/or client feedback acknowledged"
+          ],
+          "signals": {
+            "evidence": ["score", "matrix", "rating", "/", "out of", "total", "criterion", "spec", "client", "feedback", "idea 1", "idea 2", "idea 3", "option"],
+            "justification": ["chose", "chosen", "selected", "justify", "compared", "outperform", "whereas", "trade-off", "however", "weakness", "because", "therefore"]
+          },
+          "bandDescriptors": {
+            "0": "No chosen design is identified.",
+            "1-2": "States which idea was chosen based mainly on personal preference.",
+            "3-4": "Presents the chosen design and gives a brief explanation linking to a couple of needs.",
+            "5-6": "Presents the chosen design and justifies selection against most specification criteria.",
+            "7-8": "Presents the chosen design with a rigorous, evidence-based justification referencing every key specification, trade-offs, and stakeholder feedback."
+          }
+        },
+        {
+          "id": "B.iv",
+          "strand": "iv",
+          "title": "Planning drawings and requirements",
+          "commandTerm": "Develop accurate and detailed",
+          "focus": "Develop accurate and detailed planning drawings/diagrams and outline the requirements for creating the chosen solution.",
+          "promptHint": "Provide dimensioned working drawings/diagrams/flowcharts, a complete bill of materials (quantities, sizes, costs), tools/software needed, and safety considerations.",
+          "checklist": [
+            "Accurate working drawings/diagrams/wireframes referenced with key dimensions",
+            "Complete materials/components list with exact sizes and quantities",
+            "Tools, machinery, or software requirements listed",
+            "Tolerances, finishes, or key assembly/code requirements specified"
+          ],
+          "signals": {
+            "evidence": ["mm", "cm", "m", "inch", "qty", "quantity", "material", "cost", "tool", "laser", "saw", "drill", "software", "thickness", "tolerance", "orthographic", "diagram", "exploded"],
+            "justification": ["require", "needed", "accurate", "scale", "unit", "assemble", "finish", "safety", "ppe", "bill of materials", "cut list", "step"]
+          },
+          "bandDescriptors": {
+            "0": "No planning drawings or creation requirements are provided.",
+            "1-2": "Shows rough sketches or a partial list of materials without accurate dimensions or tool details.",
+            "3-4": "Includes basic drawings and outlines main materials/tools, missing key sizes or tolerances.",
+            "5-6": "Provides clear, mostly dimensioned planning drawings and outlines the required materials and tools.",
+            "7-8": "Produces accurate, thoroughly dimensioned planning drawings/diagrams alongside a complete, quantified list of materials, tools, and technical requirements."
+          }
+        }
+      ]
+    },
+    {
+      "id": "C",
+      "name": "Creating the solution",
+      "shortName": "Creating",
+      "color": "#9a5b13",
+      "summary": "Sequence a logical build plan, document skilled execution, follow the plan to produce a working outcome, and justify modifications.",
+      "strands": [
+        {
+          "id": "C.i",
+          "strand": "i",
+          "title": "Logical plan",
+          "commandTerm": "Construct a logical plan",
+          "focus": "Construct a logical plan that describes the efficient use of time and resources.",
+          "promptHint": "Break creation into ordered steps with estimated durations, tools, materials, safety checks, quality control checkpoints, and dependencies that someone else could follow.",
+          "checklist": [
+            "Chronological, detailed steps another peer could follow",
+            "Realistic time estimates for every step (and total time)",
+            "Tools, materials, and safety notes mapped to each step",
+            "Quality checks, drying/curing waits, or resource efficiency noted"
+          ],
+          "signals": {
+            "evidence": ["step 1", "step 2", "step 3", "min", "minutes", "hour", "hours", "lesson", "day", "week", "total", "tool", "material", "clamp", "cut", "sand", "test"],
+            "justification": ["while", "parallel", "efficient", "safety", "ppe", "check", "dry", "cure", "tolerance", "before", "after", "depend", "order", "sequence"]
+          },
+          "bandDescriptors": {
+            "0": "No creation plan is included.",
+            "1-2": "Lists a few broad steps with no timings, tools, or clear sequence.",
+            "3-4": "Presents a basic sequence of steps mentioning some tools or rough times.",
+            "5-6": "Constructs a clear, logical plan with realistic timings, tools, and resources.",
+            "7-8": "Constructs a highly detailed, replicable plan optimizing time and resources, including safety protocols and quality checkpoints."
+          }
+        },
+        {
+          "id": "C.ii",
+          "strand": "ii",
+          "title": "Technical skills",
+          "commandTerm": "Demonstrate excellent skills",
+          "focus": "Demonstrate excellent technical skills when making the solution.",
+          "promptHint": "Document specific techniques, precision measurements, machine settings, code/circuit logic, troubleshooting, and safety practices with evidence from process photos/logs.",
+          "checklist": [
+            "Specific tools, machines, or coding techniques named accurately",
+            "Precision details (settings, measurements, tolerances, calibration)",
+            "Safety precautions actively demonstrated",
+            "Evidence of solving technical challenges or refining finish quality"
+          ],
+          "signals": {
+            "evidence": ["mm", "cm", "degrees", "rpm", "speed", "power", "voltage", "layer", "infill", "function", "script", "joint", "dovetail", "solder", "finish", "clamp", "jig", "calibrat"],
+            "justification": ["accuracy", "precision", "tolerance", "safety", "goggles", "ventilation", "clean", "tested", "aligned", "fixed", "smooth", "consistent", "verified"]
+          },
+          "bandDescriptors": {
+            "0": "No evidence of technical skills is shown.",
+            "1-2": "Mentions basic making activities with little precision or tool detail.",
+            "3-4": "Demonstrates satisfactory technical skills with occasional explanation of methods.",
+            "5-6": "Demonstrates competent technical skills across most making processes with clear documentation.",
+            "7-8": "Demonstrates high-level precision, control, safety awareness, and effective technique selection throughout the build."
+          }
+        },
+        {
+          "id": "C.iii",
+          "strand": "iii",
+          "title": "Follow the plan to create",
+          "commandTerm": "Follow the plan",
+          "focus": "Follow the plan to create the solution, which functions as intended.",
+          "promptHint": "Show step-by-step progress log matched against your planned schedule (planned vs actual time), confirm every core feature functions properly, and document final outcome checks.",
+          "checklist": [
+            "Process log tracks actual progress against the original plan",
+            "Planned vs actual timing/status clearly recorded",
+            "Clear statement and proof that key functions operate as intended",
+            "Minor delays or quality outcomes accurately reported"
+          ],
+          "signals": {
+            "evidence": ["planned", "actual", "step", "completed", "finished", "min", "minutes", "hour", "photo", "video", "log", "date", "lesson", "tested", "works", "function"],
+            "justification": ["intended", "on schedule", "behind", "ahead", "matched", "verified", "confirmed", "operational", "successfully", "reliable", "smoothly"]
+          },
+          "bandDescriptors": {
+            "0": "No solution or progress record is presented.",
+            "1-2": "Solution is incomplete or does not clearly function; minimal evidence of following a plan.",
+            "3-4": "Follows parts of the plan to create a partially working solution with limited tracking.",
+            "5-6": "Follows the plan effectively to produce a working solution, tracking most steps.",
+            "7-8": "Consistently follows the plan (tracking planned vs actual progress) to create a fully functional, polished solution that performs as intended."
+          }
+        },
+        {
+          "id": "C.iv",
+          "strand": "iv",
+          "title": "Justification of changes",
+          "commandTerm": "Fully justify changes",
+          "focus": "Fully justify changes made to the chosen design and plan when making the solution.",
+          "promptHint": "Log each change with: (1) original plan/design, (2) what changed, (3) why it changed (evidence/testing), and (4) impact on function, time, cost, or design specifications.",
+          "checklist": [
+            "Original design/plan clearly contrasted with the change made",
+            "Evidence-based reason for each modification",
+            "Impact on time, cost, safety, aesthetics, or specification analysed",
+            "Both design changes and plan/schedule changes covered (if applicable)"
+          ],
+          "signals": {
+            "evidence": ["original", "changed", "instead", "from", "to", "before", "after", "mm", "cm", "minutes", "cost", "tested", "broke", "failed", "delayed", "warped"],
+            "justification": ["because", "reason", "therefore", "impact", "improved", "prevented", "ensured", "spec", "criterion", "necessary", "time", "quality", "safety"]
+          },
+          "bandDescriptors": {
+            "0": "No changes are documented or explained.",
+            "1-2": "Mentions a change briefly without explaining why it happened.",
+            "3-4": "Outlines changes made to the design or plan with simple reasons.",
+            "5-6": "Explains most changes made to the design and plan, including basic justification.",
+            "7-8": "Fully justifies every change to both design and plan, comparing original vs revised choices and analysing impacts on specs, time, and quality."
+          }
+        }
+      ]
+    },
+    {
+      "id": "D",
+      "name": "Evaluating",
+      "shortName": "Evaluating",
+      "color": "#6f3c8c",
+      "summary": "Design data-generating tests, critically evaluate against specifications, explain targeted improvements, and examine client impact.",
+      "strands": [
+        {
+          "id": "D.i",
+          "strand": "i",
+          "title": "Testing methods",
+          "commandTerm": "Design detailed and relevant",
+          "focus": "Design detailed and relevant testing methods that generate data to measure the success of the solution.",
+          "promptHint": "Write structured test protocols linked directly to each specification: objective, participants/sample size, step-by-step method, equipment, and quantitative/qualitative metrics recorded.",
+          "checklist": [
+            "Multiple tests mapped to specific design specifications",
+            "Clear step-by-step repeatable procedure",
+            "Sample size, equipment, or test conditions specified",
+            "Generates concrete data (measurements, times, ratings, error counts)"
+          ],
+          "signals": {
+            "evidence": ["test 1", "test 2", "spec", "criterion", "participants", "users", "trials", "seconds", "minutes", "kg", "cm", "mm", "scale", "1-5", "1-10", "survey", "stopwatch", "measure"],
+            "justification": ["data", "quantitative", "qualitative", "repeatable", "fair", "control", "variable", "threshold", "pass", "fail", "success", "compare", "verify"]
+          },
+          "bandDescriptors": {
+            "0": "No testing methods are designed.",
+            "1-2": "Proposes vague or informal checks (e.g., 'ask friends if they like it') that generate little usable data.",
+            "3-4": "Designs basic testing methods that collect limited data for some specifications.",
+            "5-6": "Designs relevant, structured testing methods generating useful data linked to most specifications.",
+            "7-8": "Designs detailed, repeatable, fair testing methods generating rich quantitative and qualitative data aligned to every specification."
+          }
+        },
+        {
+          "id": "D.ii",
+          "strand": "ii",
+          "title": "Evaluation against specification",
+          "commandTerm": "Critically evaluate",
+          "focus": "Critically evaluate the success of the solution against the design specification.",
+          "promptHint": "Compare actual test results side-by-side with target values for every specification, mark pass/partial/fail honestly, explain root causes of shortfalls, and judge overall success.",
+          "checklist": [
+            "Every key specification evaluated with actual test data",
+            "Clear pass / partial / fail judgment per criterion",
+            "Honest reflection on limitations or missed targets",
+            "Causes of gaps or unexpected results explained"
+          ],
+          "signals": {
+            "evidence": ["target", "actual", "result", "average", "mean", "score", "/", "%", "seconds", "cm", "mm", "kg", "spec", "criterion", "passed", "failed", "met", "partial"],
+            "justification": ["however", "although", "shortfall", "exceeded", "below", "above", "because", "due to", "limitation", "evaluate", "overall", "indicates", "evidence"]
+          },
+          "bandDescriptors": {
+            "0": "No evaluation against the specification is present.",
+            "1-2": "Makes broad claims that the product worked well without referencing specification targets or test data.",
+            "3-4": "Evaluates the solution against a few specifications using limited evidence.",
+            "5-6": "Evaluates the solution against most specifications using collected data and notes successes and flaws.",
+            "7-8": "Critically evaluates every specification against concrete test data, explains root causes of partial/failed outcomes, and delivers a balanced judgment."
+          }
+        },
+        {
+          "id": "D.iii",
+          "strand": "iii",
+          "title": "Improvements",
+          "commandTerm": "Explain how it could be improved",
+          "focus": "Explain how the solution could be improved.",
+          "promptHint": "Propose specific, prioritized redesigns tied directly to test weaknesses/user feedback, explain how to implement each, and predict the measurable benefit.",
+          "checklist": [
+            "Specific, practical changes (not vague 'make it better')",
+            "Each improvement linked to a test finding or user feedback",
+            "Explains HOW the modification would be made (material, geometry, code, process)",
+            "Predicts the measurable impact or trade-off of each improvement"
+          ],
+          "signals": {
+            "evidence": ["spec", "test", "feedback", "user", "failed", "weakness", "mm", "cm", "material", "replace", "add", "redesign", "modify", "increase", "reduce", "algorithm"],
+            "justification": ["because", "would", "improve", "result in", "expected", "benefit", "priority", "cost", "weight", "durability", "time", "trade-off", "resolve"]
+          },
+          "bandDescriptors": {
+            "0": "No improvements are suggested.",
+            "1-2": "Lists generic wishes (e.g., 'use better materials', 'spend more time') without clear detail.",
+            "3-4": "Outlines a couple of realistic improvements loosely tied to the product.",
+            "5-6": "Explains specific, practical improvements linked to evaluation findings.",
+            "7-8": "Explains detailed, prioritized, evidence-linked improvements specifying implementation methods, expected measurable gains, and trade-offs."
+          }
+        },
+        {
+          "id": "D.iv",
+          "strand": "iv",
+          "title": "Impact on client/audience",
+          "commandTerm": "Explain the impact",
+          "focus": "Explain the impact of the solution on the client/target audience.",
+          "promptHint": "Use direct client/user feedback and observed data to explain practical, social, emotional, economic, or environmental impacts — including both positives and unintended limitations.",
+          "checklist": [
+            "Connects directly back to the original problem and client/audience",
+            "Supported by user quotes, observation data, or measurable change",
+            "Discusses short-term and potential long-term impacts",
+            "Considers limitations, accessibility, maintenance, or unintended effects"
+          ],
+          "signals": {
+            "evidence": ["client", "audience", "user", "student", "interview", "quote", "observed", "saved", "minutes", "hours", "%", "daily", "week", "before", "after", "feedback"],
+            "justification": ["impact", "effect", "benefit", "limitation", "long-term", "short-term", "sustainable", "environment", "habit", "confidence", "cost", "accessibility", "unintended", "solved"]
+          },
+          "bandDescriptors": {
+            "0": "No client or audience impact is discussed.",
+            "1-2": "Assumes the user liked the solution without evidence or connection to the original problem.",
+            "3-4": "Outlines general positive effects on the target audience with minimal supporting evidence.",
+            "5-6": "Explains the solution's impact on the client/audience using relevant observations or feedback.",
+            "7-8": "Explains both positive and limiting impacts (practical, social, or environmental) with concrete client evidence and clear links to the original problem."
+          }
+        }
+      ]
+    }
+  ]
+}

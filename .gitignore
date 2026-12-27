@@ -1,0 +1,31 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local databases & student uploads (NEVER commit student data!)
+database/*.db
+database/*.db-shm
+database/*.db-wal
+database/*.sqlite*
+storage/
+*.local.json
+
+# Environment secrets
+.env
+.env.*
+
+# Model weights, training checkpoints & large outputs
+outputs/
+*.gguf
+*.bin
+*.safetensors
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
