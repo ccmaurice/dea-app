@@ -1,4 +1,4 @@
-# IB DESIGN AI — Independent MYP ePortfolio, RAG Assessment & Training Platform
+# DEA App — Design ePortfolio Assessment App by CcMaurice
 
 A **100% local-first, zero-paid-API** IB MYP Design (Years 1–5, Criteria A–D) platform built around:
 - **Local open-weight AI via Ollama** (default: `qwen3:4b` for Windows 8–16 GB RAM; optional `nomic-embed-text` for vector RAG)

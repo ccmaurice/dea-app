@@ -543,9 +543,14 @@ def export_report_docx(report: dict[str, Any]) -> bytes:
     from docx.shared import Pt, RGBColor
 
     doc = Document()
-    h = doc.add_heading("IB MYP Design — ePortfolio Assessment Report", level=0)
+    h = doc.add_heading("DEA App — IB MYP Design Assessment Report", level=0)
     for run in h.runs:
         run.font.color.rgb = RGBColor(0x1D, 0x5B, 0x4C)
+    byline = doc.add_paragraph()
+    rb = byline.add_run("Design ePortfolio Assessment App by CcMaurice")
+    rb.italic = True
+    rb.font.size = Pt(10)
+    rb.font.color.rgb = RGBColor(0x5D, 0x66, 0x70)
 
     meta = [
         f"Submission File: {report['filename']}",
