@@ -19,7 +19,16 @@ from pydantic import BaseModel, Field
 
 from backend.ai_engine import get_ollama_status
 from backend.assessment_engine import load_rubric, run_assessment
-from backend.auth import change_password, get_session_user, login_user, logout_token
+from backend.auth import (
+    change_password,
+    create_user_by_admin,
+    get_session_user,
+    list_all_users,
+    login_user,
+    logout_token,
+    register_pending_user,
+    update_user_by_admin,
+)
 from backend.config import APP_DIR, MYP_YEAR_PROFILES, settings
 from backend.database import (
     get_config_dict,
@@ -135,6 +144,35 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class RegisterRequest(BaseModel):
+    email: str
+    password: str
+    full_name: str = ""
+
+
+class AdminCreateUserRequest(BaseModel):
+    email: str
+    password: str
+    full_name: str = ""
+    role: str = "teacher"
+    is_active: bool = True
+
+
+class AdminUpdateUserRequest(BaseModel):
+    role: str | None = None
+    is_active: bool | None = None
+
+
+def _require_user(conn, authorization: str | None, allowed_roles: tuple[str, ...] | None = None) -> dict[str, Any]:
+    token = authorization.replace("Bearer ", "").strip() if authorization else ""
+    user = get_session_user(conn, token)
+    if not user:
+        raise HTTPException(401, "Authorized login required.")
+    if allowed_roles and user["role"] not in allowed_roles:
+        raise HTTPException(403, f"Access denied for role '{user['role']}'.")
+    return user
+
+
 class PasswordChangeRequest(BaseModel):
     current_password: str
     new_password: str
@@ -151,15 +189,70 @@ class ReportOverrideRequest(BaseModel):
     approve: bool = True
 
 
-# --- Local Teacher Auth ---
+# --- Local Role-Based Auth (RBAC) ---
 @app.post("/api/auth/login")
 def api_login(payload: LoginRequest) -> dict[str, Any]:
     with get_conn() as conn:
-        session = login_user(conn, payload.email, payload.password)
+        session, err = login_user(conn, payload.email, payload.password)
         if not session:
-            raise HTTPException(401, "Invalid email or password.")
-        log_audit(conn, "login", "user", session["user"]["id"], {"email": session["user"]["email"]}, actor=session["user"]["email"])
+            raise HTTPException(401, err)
+        log_audit(conn, "login", "user", session["user"]["id"], {"email": session["user"]["email"], "role": session["user"]["role"]}, actor=session["user"]["email"])
         return session
+
+
+@app.post("/api/auth/register")
+def api_register(payload: RegisterRequest) -> dict[str, Any]:
+    with get_conn() as conn:
+        user, err = register_pending_user(conn, payload.email, payload.password, payload.full_name)
+        if not user:
+            raise HTTPException(400, err)
+        log_audit(conn, "register_pending", "user", user["id"], {"email": user["email"]}, actor=user["email"])
+    return {"user": user, "message": "Account requested! An administrator must approve your account before you can sign in."}
+
+
+# --- Admin-Only User & Role Management ---
+@app.get("/api/admin/users")
+def api_admin_list_users(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_user(conn, authorization, ("admin",))
+        return {"users": list_all_users(conn)}
+
+
+@app.post("/api/admin/users")
+def api_admin_create_user(payload: AdminCreateUserRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    with get_conn() as conn:
+        admin = _require_user(conn, authorization, ("admin",))
+        user, err = create_user_by_admin(conn, payload.email, payload.password, payload.full_name, payload.role, payload.is_active)
+        if not user:
+            raise HTTPException(400, err)
+        log_audit(conn, "admin_create_user", "user", user["id"], {"email": user["email"], "role": user["role"], "active": user["is_active"]}, actor=admin["email"])
+        return {"user": user}
+
+
+@app.patch("/api/admin/users/{user_id}")
+def api_admin_update_user(user_id: str, payload: AdminUpdateUserRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    with get_conn() as conn:
+        admin = _require_user(conn, authorization, ("admin",))
+        if user_id == admin["id"] and payload.is_active is False:
+            raise HTTPException(400, "You cannot disable your own active admin account.")
+        ok, msg = update_user_by_admin(conn, user_id, payload.role, payload.is_active)
+        if not ok:
+            raise HTTPException(400, msg)
+        log_audit(conn, "admin_update_user", "user", user_id, {"role": payload.role, "is_active": payload.is_active}, actor=admin["email"])
+        return {"updated": user_id, "message": msg}
+
+
+@app.delete("/api/admin/users/{user_id}")
+def api_admin_delete_user(user_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    with get_conn() as conn:
+        admin = _require_user(conn, authorization, ("admin",))
+        if user_id == admin["id"]:
+            raise HTTPException(400, "You cannot delete your own active admin account.")
+        cur = conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
+        if not cur.rowcount:
+            raise HTTPException(404, "User not found.")
+        log_audit(conn, "admin_delete_user", "user", user_id, actor=admin["email"])
+        return {"deleted": user_id}
 
 
 @app.get("/api/auth/me")
@@ -203,11 +296,13 @@ async def api_assess_full_eportfolio(
     mode: str = Form("auto"),
     comment_style: str = Form("detailed"),
     model_override: str = Form(""),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     raw = await file.read()
     if len(raw) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(413, f"File exceeds {settings.max_upload_mb} MB limit.")
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         try:
             return assess_full_eportfolio(
                 conn=conn,
@@ -217,39 +312,61 @@ async def api_assess_full_eportfolio(
                 mode=mode if mode in ("auto", "ollama", "offline") else "auto",
                 comment_style=comment_style if comment_style in ("short", "detailed", "moderation", "table", "managebac", "report17") else "detailed",
                 model_override=model_override.strip() or None,
+                actor=user["email"],
             )
         except ConnectionError as exc:
             raise HTTPException(503, str(exc)) from exc
 
 
 @app.get("/api/reports")
-def api_list_reports(limit: int = Query(default=25, ge=1, le=100)) -> dict[str, Any]:
+def api_list_reports(limit: int = Query(default=25, ge=1, le=100), authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         ensure_report_tables(conn)
-        rows = conn.execute(
-            """SELECT id, filename, myp_year, page_count, page_limit_ok, total_level, max_total,
-                      engine_mode, model_name, teacher_approved, created_at
-               FROM assessment_reports ORDER BY created_at DESC LIMIT ?""",
-            (limit,),
-        ).fetchall()
+        if user["role"] in ("admin", "coordinator"):
+            rows = conn.execute(
+                """SELECT id, filename, myp_year, page_count, page_limit_ok, total_level, max_total,
+                          engine_mode, model_name, teacher_approved, created_by, created_at
+                   FROM assessment_reports ORDER BY created_at DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """SELECT id, filename, myp_year, page_count, page_limit_ok, total_level, max_total,
+                          engine_mode, model_name, teacher_approved, created_by, created_at
+                   FROM assessment_reports WHERE lower(created_by) = lower(?) ORDER BY created_at DESC LIMIT ?""",
+                (user["email"], limit),
+            ).fetchall()
     return {"reports": [dict(r) for r in rows]}
 
 
+def _assert_report_access(user: dict[str, Any], rep: dict[str, Any]) -> None:
+    if user["role"] in ("admin", "coordinator"):
+        return
+    owner = (rep.get("created_by") or "").lower()
+    if owner and owner != user["email"].lower():
+        raise HTTPException(403, "You can only access your own assessment reports.")
+
+
 @app.get("/api/reports/{report_id}")
-def api_get_report(report_id: str) -> dict[str, Any]:
+def api_get_report(report_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         rep = get_report(conn, report_id)
     if not rep:
         raise HTTPException(404, "Assessment report not found.")
+    _assert_report_access(user, rep)
     return rep
 
 
 @app.post("/api/reports/{report_id}/override")
-def api_override_report(report_id: str, payload: ReportOverrideRequest) -> dict[str, Any]:
+def api_override_report(report_id: str, payload: ReportOverrideRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         rep = get_report(conn, report_id)
         if not rep:
             raise HTTPException(404, "Assessment report not found.")
+        _assert_report_access(user, rep)
         criteria = rep["criteria"]
         total = 0
         for cid in ("A", "B", "C", "D"):
@@ -265,16 +382,18 @@ def api_override_report(report_id: str, payload: ReportOverrideRequest) -> dict[
                WHERE id = ?""",
             (json.dumps(criteria), payload.executive_summary.strip(), total, 1 if payload.approve else 0, utc_now(), report_id),
         )
-        log_audit(conn, "override_assessment_report", "assessment_report", report_id, {"total": total, "approved": payload.approve})
+        log_audit(conn, "override_assessment_report", "assessment_report", report_id, {"total": total, "approved": payload.approve}, actor=user["email"])
         return get_report(conn, report_id) or {}
 
 
 @app.get("/api/reports/{report_id}/docx")
-def api_export_report_docx(report_id: str) -> Response:
+def api_export_report_docx(report_id: str, authorization: str | None = Header(default=None)) -> Response:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         rep = get_report(conn, report_id)
     if not rep:
         raise HTTPException(404, "Assessment report not found.")
+    _assert_report_access(user, rep)
     content = export_report_docx(rep)
     safe = "".join(c if c.isalnum() or c in "-_" else "-" for c in Path(rep["filename"]).stem).strip("-")
     return Response(
@@ -309,16 +428,18 @@ def api_health() -> dict[str, Any]:
 
 
 @app.get("/api/models/config")
-def api_get_model_config() -> dict[str, Any]:
+def api_get_model_config(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         cfg = get_config_dict(conn)
         logs = [dict(r) for r in conn.execute("SELECT * FROM inference_logs ORDER BY created_at DESC LIMIT 20").fetchall()]
     return {"config": cfg, "ollama": get_ollama_status(cfg["ollama_url"]), "recent_logs": logs}
 
 
 @app.post("/api/models/config")
-def api_update_model_config(payload: ModelConfigUpdate) -> dict[str, Any]:
+def api_update_model_config(payload: ModelConfigUpdate, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        admin = _require_user(conn, authorization, ("admin",))
         if payload.ollama_url is not None:
             url = payload.ollama_url.strip().rstrip("/")
             if not (url.startswith("http://") or url.startswith("https://")):
@@ -329,7 +450,7 @@ def api_update_model_config(payload: ModelConfigUpdate) -> dict[str, Any]:
         if payload.embed_model is not None:
             set_config_value(conn, "embed_model", payload.embed_model.strip())
         cfg = get_config_dict(conn)
-        log_audit(conn, "update_model_config", "app_config", "ollama", cfg)
+        log_audit(conn, "update_model_config", "app_config", "ollama", cfg, actor=admin["email"])
     return {"config": cfg, "ollama": get_ollama_status(cfg["ollama_url"])}
 
 
@@ -342,8 +463,9 @@ def api_rubric() -> dict[str, Any]:
 
 # --- Knowledge Base & RAG ---
 @app.get("/api/kb/documents")
-def api_kb_list() -> dict[str, Any]:
+def api_kb_list(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         docs = [dict(r) for r in conn.execute("SELECT * FROM kb_documents ORDER BY category, title").fetchall()]
     return {"documents": docs}
 
@@ -355,6 +477,7 @@ async def api_kb_upload(
     category: str = Form("general"),
     criterion: str = Form("all"),
     myp_year: str = Form("all"),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     raw = await file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
@@ -362,6 +485,7 @@ async def api_kb_upload(
         raise HTTPException(413, f"File exceeds {settings.max_upload_mb} MB limit.")
     doc_title = title.strip() or (file.filename or "Uploaded document").rsplit(".", 1)[0]
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         res = index_document_bytes(
             conn=conn,
             title=doc_title,
@@ -375,39 +499,46 @@ async def api_kb_upload(
 
 
 @app.post("/api/kb/reindex")
-def api_kb_reindex() -> dict[str, Any]:
+def api_kb_reindex(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         return index_knowledge_base_folder(conn)
 
 
 @app.post("/api/kb/search")
-def api_kb_search(payload: KBSearchRequest) -> dict[str, Any]:
+def api_kb_search(payload: KBSearchRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         return search_kb(conn, payload.query, payload.criterion, payload.myp_year, payload.top_k)
 
 
 @app.delete("/api/kb/documents/{doc_id}")
-def api_kb_delete(doc_id: str) -> dict[str, Any]:
+def api_kb_delete(doc_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         cur = conn.execute("DELETE FROM kb_documents WHERE id = ?", (doc_id,))
         if not cur.rowcount:
             raise HTTPException(404, "Document not found.")
-        log_audit(conn, "kb_delete_document", "kb_document", doc_id)
+        log_audit(conn, "kb_delete_document", "kb_document", doc_id, actor=user["email"])
     return {"deleted": doc_id}
 
 
 # --- Student File Extraction ---
 @app.post("/api/extract")
-async def api_extract_file(file: UploadFile = File(...)) -> dict[str, Any]:
+async def api_extract_file(file: UploadFile = File(...), authorization: str | None = Header(default=None)) -> dict[str, Any]:
     raw = await file.read()
     if len(raw) > settings.max_upload_mb * 1024 * 1024:
         raise HTTPException(413, f"File exceeds {settings.max_upload_mb} MB limit.")
+    with get_conn() as conn:
+        _require_user(conn, authorization)
     return extract_from_bytes(file.filename or "upload.txt", raw)
 
 
 # --- ePortfolio Generator ---
 @app.post("/api/generate/eportfolio")
-def api_generate_eportfolio(payload: GeneratePortfolioRequest) -> dict[str, Any]:
+def api_generate_eportfolio(payload: GeneratePortfolioRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
+    with get_conn() as conn:
+        _require_user(conn, authorization)
     return generate_eportfolio_template(
         title=payload.title,
         myp_year=payload.myp_year,
@@ -422,7 +553,9 @@ def api_generate_eportfolio(payload: GeneratePortfolioRequest) -> dict[str, Any]
 
 
 @app.post("/api/generate/eportfolio/docx")
-def api_generate_eportfolio_docx(payload: GeneratePortfolioRequest) -> Response:
+def api_generate_eportfolio_docx(payload: GeneratePortfolioRequest, authorization: str | None = Header(default=None)) -> Response:
+    with get_conn() as conn:
+        _require_user(conn, authorization)
     tpl = generate_eportfolio_template(
         title=payload.title,
         myp_year=payload.myp_year,
@@ -448,8 +581,9 @@ def api_generate_eportfolio_docx(payload: GeneratePortfolioRequest) -> Response:
 
 # --- Assessment & Teacher Override ---
 @app.post("/api/assess")
-def api_assess(payload: AssessRequest) -> dict[str, Any]:
+def api_assess(payload: AssessRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         try:
             return run_assessment(
                 conn=conn,
@@ -470,8 +604,9 @@ def api_assess(payload: AssessRequest) -> dict[str, Any]:
 
 
 @app.get("/api/assessments")
-def api_list_assessments(limit: int = Query(default=25, ge=1, le=200)) -> dict[str, Any]:
+def api_list_assessments(limit: int = Query(default=25, ge=1, le=200), authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         rows = conn.execute(
             """SELECT a.id, a.model_name, a.engine_mode, a.suggested_level, a.teacher_override_level,
                       a.teacher_approved, a.comment_style, a.teacher_comment, a.created_at,
@@ -485,8 +620,9 @@ def api_list_assessments(limit: int = Query(default=25, ge=1, le=200)) -> dict[s
 
 
 @app.post("/api/assessments/{assessment_id}/override")
-def api_override_assessment(assessment_id: str, payload: OverrideRequest) -> dict[str, Any]:
+def api_override_assessment(assessment_id: str, payload: OverrideRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         row = conn.execute("SELECT id FROM ai_assessments WHERE id = ?", (assessment_id,)).fetchone()
         if not row:
             raise HTTPException(404, "Assessment not found.")
@@ -502,6 +638,7 @@ def api_override_assessment(assessment_id: str, payload: OverrideRequest) -> dic
             "ai_assessment",
             assessment_id,
             {"override_level": payload.teacher_override_level, "approved": payload.approve},
+            actor=user["email"],
         )
     return {"updated": assessment_id, "approved": payload.approve}
 
@@ -513,6 +650,7 @@ def api_list_dataset(
     band: str = "",
     split: str = "",
     limit: int = Query(default=200, ge=1, le=1000),
+    authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     clauses = []
     params: list[Any] = []
@@ -527,6 +665,7 @@ def api_list_dataset(
         params.append(split)
     where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         rows = conn.execute(
             f"SELECT * FROM dataset_examples {where} ORDER BY created_at DESC LIMIT ?",
             (*params, limit),
@@ -540,7 +679,7 @@ def api_list_dataset(
 
 
 @app.post("/api/dataset")
-def api_add_dataset_example(payload: DatasetCreateRequest) -> dict[str, Any]:
+def api_add_dataset_example(payload: DatasetCreateRequest, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     if not payload.approved:
         raise HTTPException(400, "Only teacher-approved examples may be added to the training dataset.")
     rubric = load_rubric()
@@ -555,6 +694,7 @@ def api_add_dataset_example(payload: DatasetCreateRequest) -> dict[str, Any]:
     )
     ex_id = new_id()
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         existing = conn.execute("SELECT id FROM dataset_examples WHERE content_hash = ?", (c_hash,)).fetchone()
         if existing:
             return {"status": "duplicate", "id": existing["id"]}
@@ -570,24 +710,26 @@ def api_add_dataset_example(payload: DatasetCreateRequest) -> dict[str, Any]:
                 comment, payload.topic.strip(), c_hash, utc_now(),
             ),
         )
-        log_audit(conn, "add_dataset_example", "dataset_example", ex_id, {"strand": payload.strand, "band": payload.band, "split": payload.split})
+        log_audit(conn, "add_dataset_example", "dataset_example", ex_id, {"strand": payload.strand, "band": payload.band, "split": payload.split}, actor=user["email"])
     return {"status": "created", "id": ex_id}
 
 
 @app.delete("/api/dataset/{example_id}")
-def api_delete_dataset_example(example_id: str) -> dict[str, Any]:
+def api_delete_dataset_example(example_id: str, authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        user = _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         cur = conn.execute("DELETE FROM dataset_examples WHERE id = ?", (example_id,))
         if not cur.rowcount:
             raise HTTPException(404, "Dataset example not found.")
-        log_audit(conn, "delete_dataset_example", "dataset_example", example_id)
+        log_audit(conn, "delete_dataset_example", "dataset_example", example_id, actor=user["email"])
     return {"deleted": example_id}
 
 
 @app.get("/api/dataset/export")
-def api_export_dataset(split: str = Query(default="train", pattern="^(train|val|test|all)$")) -> Response:
+def api_export_dataset(split: str = Query(default="train", pattern="^(train|val|test|all)$"), authorization: str | None = Header(default=None)) -> Response:
     rubric = load_rubric()
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin", "coordinator", "teacher"))
         if split == "all":
             rows = conn.execute("SELECT * FROM dataset_examples WHERE approved = 1 ORDER BY criterion, strand, band").fetchall()
         else:
@@ -626,8 +768,9 @@ def api_export_dataset(split: str = Query(default="train", pattern="^(train|val|
 
 # --- Admin Overview ---
 @app.get("/api/admin/overview")
-def api_admin_overview() -> dict[str, Any]:
+def api_admin_overview(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     with get_conn() as conn:
+        _require_user(conn, authorization, ("admin",))
         cfg = get_config_dict(conn)
         counts = {
             "schools": conn.execute("SELECT COUNT(*) FROM schools").fetchone()[0],

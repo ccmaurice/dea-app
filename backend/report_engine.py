@@ -532,6 +532,7 @@ def get_report(conn: sqlite3.Connection, report_id: str) -> dict[str, Any] | Non
         "engine_mode": row["engine_mode"],
         "model_name": row["model_name"],
         "teacher_approved": bool(row["teacher_approved"]),
+        "created_by": row["created_by"],
         "created_at": row["created_at"],
         "reviewed_at": row["reviewed_at"],
     }

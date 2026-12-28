@@ -33,6 +33,7 @@
     lastGeneratedTemplate: null,
     authToken: localStorage.getItem("ib_design_auth_token_v1") || "",
     currentUser: null,
+    authMode: "none", // "local_api" | "supabase" | "setup_required" | "local_preview"
     currentReport: null,
     localReports: loadJson("ib_design_reports_local_v1", []),
     rubricYear: 5,
@@ -78,19 +79,195 @@
     return res.json();
   }
 
-  async function verifySession() {
-    const overlay = document.getElementById("loginOverlay");
-    if (!state.backendOnline) { overlay.classList.add("hidden"); return; }
-    if (!state.authToken) { overlay.classList.remove("hidden"); return; }
+  async function downloadAuthedFile(url, fallbackFilename) {
     try {
-      const me = await apiFetch("/api/auth/me");
-      state.currentUser = me.user;
-      overlay.classList.add("hidden");
-    } catch {
-      state.authToken = "";
-      localStorage.removeItem("ib_design_auth_token_v1");
-      overlay.classList.remove("hidden");
+      const headers = state.authToken ? { Authorization: `Bearer ${state.authToken}` } : {};
+      const res = await fetch(url, { headers });
+      if (!res.ok) {
+        let msg = `HTTP ${res.status}`;
+        try { const j = await res.json(); msg = j.detail || msg; } catch {}
+        throw new Error(msg);
+      }
+      const cd = res.headers.get("Content-Disposition") || "";
+      const match = cd.match(/filename="?([^";]+)"?/i);
+      const fname = match ? match[1] : fallbackFilename;
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+      showToast(`Downloaded ${fname}`);
+    } catch (err) {
+      showToast(`Download failed: ${err.message}`);
     }
+  }
+
+  function setAuthTab(tab) {
+    const isSignIn = tab === "signin";
+    document.getElementById("tabSignIn")?.classList.toggle("active", isSignIn);
+    document.getElementById("tabSignUp")?.classList.toggle("active", !isSignIn);
+    document.getElementById("authSignInForm")?.classList.toggle("hidden", !isSignIn);
+    document.getElementById("authSignUpForm")?.classList.toggle("hidden", isSignIn);
+    const errEl = document.getElementById("loginError");
+    const okEl = document.getElementById("loginSuccess");
+    if (errEl) errEl.textContent = "";
+    if (okEl) okEl.textContent = "";
+  }
+
+  function showAuthOverlayState(mode) {
+    const overlay = document.getElementById("loginOverlay");
+    const tabs = document.getElementById("authTabSwitch");
+    const signInForm = document.getElementById("authSignInForm");
+    const signUpForm = document.getElementById("authSignUpForm");
+    const pendingBox = document.getElementById("authPendingBox");
+    const setupNotice = document.getElementById("authSetupNotice");
+    const localHint = document.getElementById("localLoginHint");
+    const errEl = document.getElementById("loginError");
+    const okEl = document.getElementById("loginSuccess");
+    if (errEl) errEl.textContent = "";
+    if (okEl) okEl.textContent = "";
+
+    if (mode === "hidden") {
+      overlay.classList.add("hidden");
+      return;
+    }
+    overlay.classList.remove("hidden");
+    tabs?.classList.toggle("hidden", mode === "pending" || mode === "setup");
+    pendingBox?.classList.toggle("hidden", mode !== "pending");
+    setupNotice?.classList.toggle("hidden", mode !== "setup");
+    localHint?.classList.toggle("hidden", state.authMode !== "local_api" || mode !== "form");
+
+    if (mode === "form") {
+      setAuthTab("signin");
+    } else {
+      signInForm?.classList.add("hidden");
+      signUpForm?.classList.add("hidden");
+    }
+  }
+
+  function applyRoleUI(user) {
+    state.currentUser = user;
+    const badge = document.getElementById("activeRoleBadge");
+    if (badge) {
+      if (user?.role) {
+        badge.textContent = user.role;
+        badge.className = `role-badge ${user.role}`;
+        badge.title = `${user.full_name || user.email} (${user.role})`;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+
+    const role = user?.role || (state.authMode === "local_preview" ? "admin" : "");
+    document.querySelectorAll("[data-roles]").forEach((el) => {
+      const allowed = (el.dataset.roles || "").split(",").map((s) => s.trim()).filter(Boolean);
+      const ok = !role || allowed.includes(role);
+      el.classList.toggle("hidden", !ok);
+    });
+
+    const usersTab = document.getElementById("navUsersTab");
+    if (usersTab) usersTab.classList.toggle("hidden", role !== "admin");
+
+    const isStudent = role === "student";
+    document.querySelectorAll(".view-tab[data-view]").forEach((el) => {
+      const v = el.dataset.view;
+      if (isStudent) el.classList.toggle("hidden", !["editor", "print"].includes(v));
+      else if (v === "admin") el.classList.toggle("hidden", !["admin", "coordinator", "teacher"].includes(role));
+      else el.classList.remove("hidden");
+    });
+
+    // Ensure non-authorized role never sits on a restricted panel
+    if (isStudent && !["editor", "print"].includes(state.activeView)) {
+      switchView("editor");
+    } else if (role !== "admin" && state.activeView === "users") {
+      switchView(isStudent ? "editor" : "report");
+    }
+
+    // In Supabase mode, users register via Request Access; hide local password creation form
+    const createCard = document.getElementById("adminCreateUserCard");
+    if (createCard) createCard.classList.toggle("hidden", state.authMode !== "local_api");
+
+    // Hide teacher grading/dataset buttons for student accounts
+    ["btnGenerateFeedback", "btnSaveFeedback", "btnAddToDataset"].forEach((id) => {
+      document.getElementById(id)?.classList.toggle("hidden", isStudent);
+    });
+  }
+
+  async function verifySession() {
+    const da = window.DEA_AUTH;
+    if (state.backendOnline) {
+      state.authMode = "local_api";
+      if (!state.authToken) { applyRoleUI(null); showAuthOverlayState("form"); return; }
+      try {
+        const me = await apiFetch("/api/auth/me");
+        applyRoleUI(me.user);
+        showAuthOverlayState("hidden");
+      } catch {
+        state.authToken = "";
+        localStorage.removeItem("ib_design_auth_token_v1");
+        applyRoleUI(null);
+        showAuthOverlayState("form");
+      }
+      return;
+    }
+
+    if (da?.hasSupabaseConfig()) {
+      state.authMode = "supabase";
+      try {
+        const sess = await da.getSupabaseSessionProfile();
+        if (!sess) {
+          state.authToken = "";
+          applyRoleUI(null);
+          showAuthOverlayState("form");
+          return;
+        }
+        state.authToken = sess.token;
+        if (!sess.user.is_active) {
+          applyRoleUI(sess.user);
+          showAuthOverlayState("pending");
+          return;
+        }
+        applyRoleUI(sess.user);
+        showAuthOverlayState("hidden");
+      } catch (err) {
+        applyRoleUI(null);
+        showAuthOverlayState("form");
+        const errEl = document.getElementById("loginError");
+        if (errEl) errEl.textContent = err.message;
+      }
+      return;
+    }
+
+    // Online deploy without Supabase configured — refuse to fake client-side passwords
+    if (da && !da.isLocalhost() && da.enforceAuthOnline) {
+      state.authMode = "setup_required";
+      applyRoleUI(null);
+      showAuthOverlayState("setup");
+      return;
+    }
+
+    // Local static file preview only
+    state.authMode = "local_preview";
+    applyRoleUI(null);
+    showAuthOverlayState("hidden");
+  }
+
+  async function signOutAll() {
+    if (state.authMode === "local_api") {
+      try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
+    } else if (state.authMode === "supabase" && window.DEA_AUTH) {
+      try { await window.DEA_AUTH.sbSignOut(); } catch {}
+    }
+    state.authToken = "";
+    state.currentUser = null;
+    localStorage.removeItem("ib_design_auth_token_v1");
+    applyRoleUI(null);
+    await verifySession();
   }
 
   async function checkBackend() {
@@ -129,7 +306,9 @@
     }
     renderCoachMode();
     await verifySession();
-    if (state.activeView === "report" || state.activeView === "history") renderReportHistory();
+    if ((state.activeView === "report" || state.activeView === "history") && (!state.backendOnline || state.currentUser) && state.currentUser?.role !== "student") {
+      renderReportHistory();
+    }
   }
 
   // --- Rendering ---
@@ -259,6 +438,15 @@
 
   function switchView(viewName) {
     if (!viewName) return;
+    const role = state.currentUser?.role || "";
+    if (role === "student" && !["editor", "print"].includes(viewName)) {
+      showToast("Student accounts can access ePortfolio Builder and Print / PDF only.");
+      viewName = "editor";
+    }
+    if (viewName === "users" && role !== "admin") {
+      showToast("Users dashboard is restricted to Admin accounts.");
+      viewName = role === "student" ? "editor" : "report";
+    }
     state.activeView = viewName;
     // Show full 3-pane studio ONLY on the ePortfolio Builder tab!
     document.body.classList.toggle("simple-mode", viewName !== "editor");
@@ -268,6 +456,7 @@
     if (mm) mm.open = false;
     if (viewName === "rubrics") renderRubricsView();
     if (viewName === "history") renderReportHistory();
+    if (viewName === "users") renderUsersView();
     if (viewName === "print") renderPrintView();
     if (viewName === "dataset") renderDatasetView();
     if (viewName === "kb") renderKbView();
@@ -533,7 +722,7 @@
         : "Download HTML / PDF Report";
       dlBtn.addEventListener("click", () => {
         if (state.backendOnline && !String(rep.id).startsWith("local-")) {
-          window.location.href = `/api/reports/${rep.id}/docx`;
+          downloadAuthedFile(`/api/reports/${encodeURIComponent(rep.id)}/docx`, "assessment-report.docx");
         } else if (window.IB_BROWSER_ENGINE) {
           window.IB_BROWSER_ENGINE.exportReportHtml(rep);
         }
@@ -596,7 +785,7 @@
             </div>
             <div class="row-actions">
               <button class="btn btn-secondary btn-sm" data-open-rep="${escapeHtml(r.id)}">Open</button>
-              <a class="btn btn-ghost btn-sm" href="/api/reports/${escapeHtml(r.id)}/docx">DOCX</a>
+              <button type="button" class="btn btn-ghost btn-sm" data-dl-rep="${escapeHtml(r.id)}">DOCX</button>
             </div>
           </div>
           <div class="muted" style="font-size:11.5px;">${escapeHtml(r.engine_mode)} · ${escapeHtml(r.created_at)}</div>
@@ -608,6 +797,11 @@
           switchView("report");
           renderFullReport(rep);
           document.getElementById("repOutputArea").scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      });
+      list.querySelectorAll("[data-dl-rep]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          downloadAuthedFile(`/api/reports/${encodeURIComponent(btn.dataset.dlRep)}/docx`, "assessment-report.docx");
         });
       });
     } catch (err) {
@@ -833,10 +1027,122 @@
       : `<div class="empty-state">Offline mode active (${EXEMPLARS.length} starter exemplars loaded). Start <code>python start_platform.py</code> for full database dataset management.</div>`;
   }
 
+  // --- Admin Users & Roles Dashboard ---
+  async function renderUsersView() {
+    const tbody = document.getElementById("adminUsersTbody");
+    if (!tbody) return;
+    const createCard = document.getElementById("adminCreateUserCard");
+    if (createCard) createCard.classList.toggle("hidden", state.authMode !== "local_api");
+
+    if (state.currentUser?.role !== "admin") {
+      tbody.innerHTML = `<tr><td colspan="4" class="muted">Admin access required.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = `<tr><td colspan="4" class="muted">Loading users…</td></tr>`;
+    try {
+      let users = [];
+      if (state.authMode === "local_api") {
+        const res = await apiFetch("/api/admin/users");
+        users = res.users || [];
+      } else if (state.authMode === "supabase" && window.DEA_AUTH) {
+        users = await window.DEA_AUTH.sbListUsers();
+      } else {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">Connect Supabase or start the local backend to manage users.</td></tr>`;
+        return;
+      }
+
+      const pending = users.filter((u) => !u.is_active).length;
+      const active = users.filter((u) => u.is_active).length;
+      document.getElementById("usrTotal").textContent = String(users.length);
+      document.getElementById("usrPending").textContent = String(pending);
+      document.getElementById("usrActive").textContent = String(active);
+
+      if (!users.length) {
+        tbody.innerHTML = `<tr><td colspan="4" class="muted">No users found.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = users.map((u) => {
+        const isSelf = u.id === state.currentUser?.id;
+        const statusPill = u.is_active
+          ? `<span class="lvl-badge lvl-top">Active</span>`
+          : `<span class="lvl-badge lvl-mid">Pending</span>`;
+        const canDelete = state.authMode === "local_api" && !isSelf;
+        return `
+          <tr data-uid="${escapeHtml(u.id)}">
+            <td><strong>${escapeHtml(u.full_name || "—")}</strong>${isSelf ? ` <span class="muted">(you)</span>` : ""}<br/><span class="muted" style="font-size:11.5px;">${escapeHtml(u.email)}</span></td>
+            <td>
+              <select class="usr-role-sel" data-uid="${escapeHtml(u.id)}" ${isSelf ? "disabled" : ""}>
+                ${["admin", "coordinator", "teacher", "student"].map((r) => `<option value="${r}" ${u.role === r ? "selected" : ""}>${r}</option>`).join("")}
+              </select>
+            </td>
+            <td>${statusPill}</td>
+            <td>
+              <div class="row-actions">
+                ${u.is_active
+                  ? (isSelf ? `<span class="muted" style="font-size:11.5px;">Protected</span>` : `<button type="button" class="btn btn-secondary btn-sm usr-toggle-btn" data-uid="${escapeHtml(u.id)}" data-active="0">Disable</button>`)
+                  : `<button type="button" class="btn btn-primary btn-sm usr-toggle-btn" data-uid="${escapeHtml(u.id)}" data-active="1">Approve</button>`}
+                ${canDelete ? `<button type="button" class="btn btn-ghost btn-sm usr-del-btn" data-uid="${escapeHtml(u.id)}">Delete</button>` : ""}
+              </div>
+            </td>
+          </tr>`;
+      }).join("");
+
+      const patchUser = async (uid, patch, okMsg) => {
+        try {
+          if (state.authMode === "local_api") {
+            await apiFetch(`/api/admin/users/${encodeURIComponent(uid)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(patch),
+            });
+          } else {
+            await window.DEA_AUTH.sbUpdateUser(uid, patch);
+          }
+          showToast(okMsg);
+          renderUsersView();
+        } catch (err) {
+          showToast(err.message);
+        }
+      };
+
+      tbody.querySelectorAll(".usr-role-sel").forEach((sel) => {
+        sel.addEventListener("change", () => patchUser(sel.dataset.uid, { role: sel.value }, `Role updated to ${sel.value}.`));
+      });
+      tbody.querySelectorAll(".usr-toggle-btn").forEach((btn) => {
+        const nextActive = btn.dataset.active === "1";
+        btn.addEventListener("click", () => patchUser(btn.dataset.uid, { is_active: nextActive }, nextActive ? "User approved and authorized!" : "User disabled and signed out."));
+      });
+      tbody.querySelectorAll(".usr-del-btn").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          if (!confirm("Permanently delete this user account?")) return;
+          try {
+            await apiFetch(`/api/admin/users/${encodeURIComponent(btn.dataset.uid)}`, { method: "DELETE" });
+            showToast("User deleted.");
+            renderUsersView();
+          } catch (err) {
+            showToast(err.message);
+          }
+        });
+      });
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="4" class="muted">Failed to load users: ${escapeHtml(err.message)}</td></tr>`;
+    }
+  }
+
   // --- Admin View ---
   async function renderAdminView() {
     if (!state.backendOnline) {
-      document.getElementById("admOllamaInfo").textContent = "Backend not running. Launch `python start_platform.py` for full model & audit management.";
+      document.getElementById("admOllamaInfo").textContent = "Backend not running locally. Use Browser AI (WebLLM) above for private on-device AI.";
+      if (state.authMode === "supabase" && state.currentUser?.role === "admin" && window.DEA_AUTH) {
+        try {
+          const logs = await window.DEA_AUTH.sbListAuditLogs();
+          document.getElementById("admAuditLogs").innerHTML = logs.length
+            ? logs.map((a) => `<div class="log-row"><strong>${escapeHtml(a.action)}</strong> · ${escapeHtml(a.entity_type || "")} (${escapeHtml(a.actor_email || "")})<br/><span class="muted">${escapeHtml(a.created_at)}</span></div>`).join("")
+            : `<div class="muted">No Supabase audit entries yet.</div>`;
+        } catch {}
+      }
       return;
     }
     try {
@@ -857,7 +1163,10 @@
         ? ov.audit_logs.map((a) => `<div class="log-row"><strong>${escapeHtml(a.action)}</strong> · ${escapeHtml(a.entity_type)}<br/><span class="muted">${escapeHtml(a.created_at)}</span></div>`).join("")
         : `<div class="muted">No audit entries yet.</div>`;
     } catch (err) {
-      document.getElementById("admOllamaInfo").textContent = `Admin error: ${err.message}`;
+      document.getElementById("admOllamaInfo").textContent =
+        state.currentUser?.role !== "admin"
+          ? "Local AI model settings and system audit logs are restricted to Admin accounts."
+          : `Admin error: ${err.message}`;
     }
   }
 
@@ -930,15 +1239,36 @@
     document.querySelectorAll(".view-tab[data-view], .top-tab[data-view], .more-dropdown button[data-view]").forEach((t) => t.addEventListener("click", () => switchView(t.dataset.view)));
 
     const btnLogoutTop = document.getElementById("btnLogoutTop");
-    if (btnLogoutTop) {
-      btnLogoutTop.addEventListener("click", async () => {
-        try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
-        state.authToken = "";
-        state.currentUser = null;
-        localStorage.removeItem("ib_design_auth_token_v1");
-        if (state.backendOnline) document.getElementById("loginOverlay").classList.remove("hidden");
-      });
-    }
+    if (btnLogoutTop) btnLogoutTop.addEventListener("click", signOutAll);
+    document.getElementById("btnPendingSignOut")?.addEventListener("click", signOutAll);
+    document.getElementById("tabSignIn")?.addEventListener("click", () => setAuthTab("signin"));
+    document.getElementById("tabSignUp")?.addEventListener("click", () => setAuthTab("signup"));
+
+    document.getElementById("btnAdminRefreshUsers")?.addEventListener("click", renderUsersView);
+    document.getElementById("btnAdminAddUser")?.addEventListener("click", async () => {
+      const full_name = document.getElementById("newUsrName").value.trim();
+      const email = document.getElementById("newUsrEmail").value.trim();
+      const password = document.getElementById("newUsrPass").value;
+      const role = document.getElementById("newUsrRole").value;
+      if (!email || password.length < 6) {
+        showToast("Enter a valid email and a password of at least 6 characters.");
+        return;
+      }
+      try {
+        await apiFetch("/api/admin/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ full_name, email, password, role, is_active: true }),
+        });
+        document.getElementById("newUsrName").value = "";
+        document.getElementById("newUsrEmail").value = "";
+        document.getElementById("newUsrPass").value = "";
+        showToast(`Created authorized ${role} account for ${email}.`);
+        renderUsersView();
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
     const btnHistNew = document.getElementById("btnHistoryNew");
     if (btnHistNew) btnHistNew.addEventListener("click", () => switchView("report"));
 
@@ -962,34 +1292,76 @@
 
     document.getElementById("btnLoginSubmit").addEventListener("click", async () => {
       const errEl = document.getElementById("loginError");
+      const okEl = document.getElementById("loginSuccess");
       errEl.textContent = "";
+      if (okEl) okEl.textContent = "";
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
       try {
-        const res = await fetch("/api/auth/login", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: document.getElementById("loginEmail").value.trim(),
-            password: document.getElementById("loginPassword").value,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Login failed");
-        state.authToken = data.token;
-        state.currentUser = data.user;
-        localStorage.setItem("ib_design_auth_token_v1", data.token);
-        document.getElementById("loginOverlay").classList.add("hidden");
-        showToast(`Welcome, ${data.user.full_name}!`);
+        let data;
+        if (state.authMode === "supabase" && window.DEA_AUTH) {
+          data = await window.DEA_AUTH.sbSignIn(email, password);
+          state.authToken = data.token;
+          if (!data.user.is_active) {
+            applyRoleUI(data.user);
+            showAuthOverlayState("pending");
+            return;
+          }
+        } else {
+          const res = await fetch("/api/auth/login", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Login failed");
+          state.authToken = data.token;
+          localStorage.setItem("ib_design_auth_token_v1", data.token);
+        }
+        applyRoleUI(data.user);
+        showAuthOverlayState("hidden");
+        showToast(`Welcome, ${data.user.full_name || data.user.email} (${data.user.role})!`);
+        if (data.user.role !== "student" && ["report", "history"].includes(state.activeView)) {
+          renderReportHistory();
+        }
       } catch (err) {
         errEl.textContent = err.message;
       }
     });
 
-    document.getElementById("btnLogoutNav").addEventListener("click", async () => {
-      try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch {}
-      state.authToken = "";
-      state.currentUser = null;
-      localStorage.removeItem("ib_design_auth_token_v1");
-      if (state.backendOnline) document.getElementById("loginOverlay").classList.remove("hidden");
+    document.getElementById("loginPassword")?.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") document.getElementById("btnLoginSubmit").click();
     });
+
+    document.getElementById("btnRegisterSubmit")?.addEventListener("click", async () => {
+      const errEl = document.getElementById("loginError");
+      const okEl = document.getElementById("loginSuccess");
+      errEl.textContent = "";
+      if (okEl) okEl.textContent = "";
+      const full_name = document.getElementById("regName").value.trim();
+      const email = document.getElementById("regEmail").value.trim();
+      const password = document.getElementById("regPassword").value;
+      try {
+        let msg = "";
+        if (state.authMode === "supabase" && window.DEA_AUTH) {
+          const res = await window.DEA_AUTH.sbSignUp(email, password, full_name);
+          msg = res.message;
+        } else {
+          const res = await fetch("/api/auth/register", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ full_name, email, password }),
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.detail || "Request failed");
+          msg = data.message;
+        }
+        document.getElementById("regPassword").value = "";
+        if (okEl) okEl.textContent = msg;
+      } catch (err) {
+        errEl.textContent = err.message;
+      }
+    });
+
+    document.getElementById("btnLogoutNav").addEventListener("click", signOutAll);
 
     const repDropzone = document.getElementById("repDropzone");
     const repFileInput = document.getElementById("repFile");
@@ -1401,7 +1773,9 @@
     document.getElementById("btnGenDocx").addEventListener("click", async () => {
       if (!state.backendOnline) { showToast("Start `python start_platform.py` for DOCX export."); return; }
       try {
-        const res = await fetch("/api/generate/eportfolio/docx", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(getGenPayload()) });
+        const headers = { "Content-Type": "application/json" };
+        if (state.authToken) headers.Authorization = `Bearer ${state.authToken}`;
+        const res = await fetch("/api/generate/eportfolio/docx", { method: "POST", headers, body: JSON.stringify(getGenPayload()) });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
@@ -1450,12 +1824,12 @@
 
     ["filterCriterion", "filterBand", "filterSplit"].forEach((id) => document.getElementById(id).addEventListener("change", renderDatasetView));
     document.getElementById("btnExportJsonl").addEventListener("click", () => {
-      if (state.backendOnline) { window.location.href = "/api/dataset/export?split=train"; return; }
+      if (state.backendOnline) { downloadAuthedFile("/api/dataset/export?split=train", "ib_design_train.jsonl"); return; }
       if (!state.localDataset.length) { showToast("Collect an example first."); return; }
       downloadFile("my_collected_train.jsonl", state.localDataset.map((r) => JSON.stringify(r)).join("\n") + "\n", "application/x-ndjson");
     });
     document.getElementById("btnExportValJsonl").addEventListener("click", () => {
-      if (state.backendOnline) { window.location.href = "/api/dataset/export?split=val"; }
+      if (state.backendOnline) { downloadAuthedFile("/api/dataset/export?split=val", "ib_design_val.jsonl"); }
       else showToast("Start the FastAPI backend to export the validation split.");
     });
 

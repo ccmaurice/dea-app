@@ -23,35 +23,75 @@
   <meta name="twitter:title" content="DEA App by CcMaurice" />
   <meta name="twitter:image" content="https://dea-app.vercel.app/assets/og-image.png" />
 
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body class="simple-mode">
-  <!-- Local Teacher Login Overlay (appears when backend auth is enabled & not signed in) -->
+  <!-- Role-Based Login / Request Access Overlay -->
   <div class="login-overlay hidden" id="loginOverlay">
     <div class="login-card">
-      <div class="brand" style="margin-bottom:12px;">
-        <img src="assets/logo.svg" alt="DEA App logo" class="brand-logo" width="40" height="40" />
+      <div class="brand" style="margin-bottom:14px;">
+        <img src="assets/logo.svg" alt="DEA App logo" class="brand-logo" width="42" height="42" />
         <div>
-          <h1 style="font-size:18px;">DEA App</h1>
-          <p class="subtitle">Design ePortfolio Assessment · by CcMaurice</p>
+          <h1 style="font-size:19px;">DEA App</h1>
+          <p class="subtitle">Authorized Access · by CcMaurice</p>
         </div>
       </div>
-      <p class="muted" style="font-size:12.5px; margin-bottom:14px;">
-        Sign in to upload full student ePortfolios, generate Criterion A–D assessment reports, and manage your independent AI dataset.
-      </p>
-      <label class="field" style="margin-bottom:10px;">
-        <span>Email</span>
-        <input type="text" id="loginEmail" value="teacher@school.local" autocomplete="username" />
-      </label>
-      <label class="field" style="margin-bottom:12px;">
-        <span>Password</span>
-        <input type="password" id="loginPassword" value="design2026" autocomplete="current-password" />
-      </label>
-      <button class="btn btn-primary btn-block" id="btnLoginSubmit">Sign In</button>
+
+      <!-- Mode Switch: Sign In vs Request Account -->
+      <div class="mode-switch" id="authTabSwitch" style="grid-template-columns:1fr 1fr;margin-bottom:14px;">
+        <button type="button" class="mode-btn active" id="tabSignIn">Sign In</button>
+        <button type="button" class="mode-btn" id="tabSignUp">Request Access</button>
+      </div>
+
+      <!-- Sign In Form -->
+      <div id="authSignInForm">
+        <label class="field" style="margin-bottom:10px;">
+          <span>Email</span>
+          <input type="text" id="loginEmail" placeholder="name@school.org" autocomplete="username" />
+        </label>
+        <label class="field" style="margin-bottom:12px;">
+          <span>Password</span>
+          <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password" />
+        </label>
+        <button class="btn btn-primary btn-block" id="btnLoginSubmit">Sign In</button>
+      </div>
+
+      <!-- Request Access (Pending Admin Approval) Form -->
+      <div id="authSignUpForm" class="hidden">
+        <label class="field" style="margin-bottom:9px;">
+          <span>Full Name</span>
+          <input type="text" id="regName" placeholder="e.g., Alex Morgan" />
+        </label>
+        <label class="field" style="margin-bottom:9px;">
+          <span>School Email</span>
+          <input type="text" id="regEmail" placeholder="alex@school.org" />
+        </label>
+        <label class="field" style="margin-bottom:12px;">
+          <span>Password (min. 6 characters)</span>
+          <input type="password" id="regPassword" placeholder="Create a strong password" />
+        </label>
+        <button class="btn btn-primary btn-block" id="btnRegisterSubmit">Request Account</button>
+        <p class="muted" style="font-size:11.5px;margin-top:8px;">New accounts start <strong>pending</strong> until an Admin approves access and assigns your role.</p>
+      </div>
+
+      <!-- Pending Approval Banner -->
+      <div id="authPendingBox" class="info-banner hidden" style="margin-top:12px;">
+        <strong>Awaiting Admin Approval</strong><br/>
+        Your account is signed in but not yet authorized. Ask your department Admin to approve your account in the <strong>Users</strong> panel.
+        <button type="button" class="btn btn-secondary btn-sm" id="btnPendingSignOut" style="margin-top:8px;">Sign Out</button>
+      </div>
+
+      <!-- Honest Online Setup Notice (shown only on Vercel before Supabase keys are added) -->
+      <div id="authSetupNotice" class="info-banner hidden" style="margin-top:12px;">
+        <strong>Admin Login Setup Required</strong><br/>
+        To enable real server-verified role-based access online, connect your free <strong>Supabase</strong> URL &amp; anon key in <code>app/auth_config.js</code> (5-minute guide: <code>documentation/SUPABASE_AUTH_SETUP.md</code>).
+      </div>
+
       <p class="status-text" id="loginError" style="color:#a63434; margin-top:8px;"></p>
-      <p class="login-hint">
-        First-run local login: <code>teacher@school.local</code> / <code>design2026</code><br/>
-        (You can change the password anytime in the Admin tab.)
+      <p class="status-text" id="loginSuccess" style="color:#155c3c; margin-top:8px;"></p>
+      <p class="login-hint" id="localLoginHint">
+        Local PC defaults: Admin <code>admin@school.local</code> / <code>admin2026</code><br/>
+        Teacher <code>teacher@school.local</code> / <code>design2026</code>
       </p>
     </div>
   </div>
@@ -66,20 +106,22 @@
       </div>
     </div>
     <nav class="topbar-nav">
-      <button class="top-tab active" data-view="report">Assess</button>
-      <button class="top-tab" data-view="rubrics">Rubrics</button>
-      <button class="top-tab" data-view="history">History</button>
-      <button class="top-tab" data-view="admin">Settings</button>
+      <button class="top-tab active" data-view="report" data-roles="admin,coordinator,teacher">Assess</button>
+      <button class="top-tab" data-view="rubrics" data-roles="admin,coordinator,teacher">Rubrics</button>
+      <button class="top-tab" data-view="history" data-roles="admin,coordinator,teacher">History</button>
+      <button class="top-tab hidden" data-view="users" id="navUsersTab" data-roles="admin">Users</button>
+      <button class="top-tab" data-view="admin" data-roles="admin,coordinator,teacher">Settings</button>
       <details class="more-menu" id="moreMenu">
         <summary class="top-tab">Tools ▾</summary>
         <div class="more-dropdown">
           <button type="button" data-view="editor">ePortfolio Builder</button>
-          <button type="button" data-view="generator">Template Generator</button>
-          <button type="button" data-view="kb">Knowledge Base / RAG</button>
-          <button type="button" data-view="dataset">Training Dataset</button>
+          <button type="button" data-view="generator" data-roles="admin,coordinator,teacher">Template Generator</button>
+          <button type="button" data-view="kb" data-roles="admin,coordinator,teacher">Knowledge Base / RAG</button>
+          <button type="button" data-view="dataset" data-roles="admin,coordinator,teacher">Training Dataset</button>
           <button type="button" data-view="print">Print / PDF</button>
         </div>
       </details>
+      <span class="role-badge hidden" id="activeRoleBadge">teacher</span>
       <button class="top-tab subtle" id="btnLogoutTop" title="Sign out">Sign Out</button>
     </nav>
   </header>
@@ -278,6 +320,50 @@
         <p class="muted" style="font-size:11.5px;margin-top:12px;">
           <strong>Note:</strong> Descriptors shown above are original paraphrased summaries for transparent reference. Always cross-check official moderation grades against your school's current published IB MYP Design subject guide.
         </p>
+      </section>
+
+      <!-- 0c. Admin-Only Users & Roles Dashboard -->
+      <section class="view-panel" id="view-users">
+        <div class="hero-header">
+          <span class="hero-eyebrow">Admin Only · Role-Based Access Control</span>
+          <h2>Users &amp; Authorization Dashboard</h2>
+          <p>Approve pending access requests, assign roles (<strong>Admin · Coordinator · Teacher · Student</strong>), and disable accounts immediately.</p>
+        </div>
+
+        <div class="dataset-stats-grid">
+          <div class="mini-stat"><span class="mini-label">Total Users</span><strong id="usrTotal">0</strong></div>
+          <div class="mini-stat"><span class="mini-label">Pending Approval</span><strong id="usrPending" style="color:#a85e10;">0</strong></div>
+          <div class="mini-stat"><span class="mini-label">Active Authorized</span><strong id="usrActive" style="color:#155c3c;">0</strong></div>
+        </div>
+
+        <div class="panel-card" id="adminCreateUserCard" style="margin-bottom:14px;">
+          <h3 class="subhead">Add Authorized User (Local Backend)</h3>
+          <div class="controls-row-3">
+            <label class="field"><span>Full Name</span><input type="text" id="newUsrName" placeholder="e.g., Jordan Lee" /></label>
+            <label class="field"><span>Email</span><input type="text" id="newUsrEmail" placeholder="jordan@school.org" /></label>
+            <label class="field"><span>Temporary Password</span><input type="password" id="newUsrPass" placeholder="Min. 6 chars" /></label>
+          </div>
+          <div class="row-actions">
+            <select id="newUsrRole">
+              <option value="teacher" selected>Teacher</option>
+              <option value="coordinator">Coordinator</option>
+              <option value="admin">Admin</option>
+              <option value="student">Student</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAdminAddUser">+ Create &amp; Authorize User</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnAdminRefreshUsers">Refresh</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3 class="subhead">Directory &amp; Access Approvals</h3>
+          <div class="table-wrap">
+            <table class="strand-table">
+              <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+              <tbody id="adminUsersTbody"><tr><td colspan="4" class="muted">Loading users…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- 0b. Clean History View -->
@@ -791,10 +877,12 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="data.js?v=10"></script>
-  <script src="rubrics_data.js?v=10"></script>
-  <script src="comments.js?v=10"></script>
-  <script src="browser_engine.js?v=10"></script>
-  <script src="app.js?v=10"></script>
+  <script src="data.js?v=11"></script>
+  <script src="auth_config.js?v=11"></script>
+  <script src="auth.js?v=11"></script>
+  <script src="rubrics_data.js?v=11"></script>
+  <script src="comments.js?v=11"></script>
+  <script src="browser_engine.js?v=11"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
