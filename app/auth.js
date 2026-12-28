@@ -70,7 +70,19 @@
       options: { data: { full_name: fullName } },
     });
     if (error) throw new Error(error.message);
-    return { user: data.user, message: "Request submitted! Check your email to verify, then wait for Admin approval." };
+    if (data.session) {
+      return {
+        user: { id: data.user.id, email: data.user.email, full_name: fullName, role: "teacher", is_active: false },
+        token: data.session.access_token,
+        autoSession: true,
+        message: "Request submitted! Waiting for Admin approval.",
+      };
+    }
+    return {
+      user: data.user,
+      autoSession: false,
+      message: "Request submitted! Check your email to verify, then wait for Admin approval.",
+    };
   }
 
   async function sbSignOut() {

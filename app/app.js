@@ -1345,6 +1345,14 @@
         if (state.authMode === "supabase" && window.DEA_AUTH) {
           const res = await window.DEA_AUTH.sbSignUp(email, password, full_name);
           msg = res.message;
+          if (res.autoSession) {
+            state.authToken = res.token;
+            document.getElementById("regPassword").value = "";
+            applyRoleUI(res.user);
+            showAuthOverlayState("pending");
+            showToast(msg);
+            return;
+          }
         } else {
           const res = await fetch("/api/auth/register", {
             method: "POST", headers: { "Content-Type": "application/json" },
